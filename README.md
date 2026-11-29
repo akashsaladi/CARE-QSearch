@@ -279,9 +279,9 @@ CARE-QSearch/
 
 | Name | Role | GitHub |
 |---|---|---|
-| **Diwakar Diwakar** | Original experiment code | [@diwakardkk](https://github.com/diwakardkk) |
+| **Diwakar Diwakar** | Co-author | [@diwakardkk](https://github.com/diwakardkk) |
 | **Varsha Santosh Sambhaje** | Co-author | not listed |
-| **Harsha Siva Akash Saladi** | Revision analysis, repository maintainer | [@akashsaladi](https://github.com/akashsaladi) |
+| **Harsha Siva Akash Saladi** | Co-author, repository maintainer | [@akashsaladi](https://github.com/akashsaladi) |
 
 SRM University-AP, Andhra Pradesh, India. An accompanying paper is under review.
 
