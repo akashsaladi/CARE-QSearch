@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+.DS_Store
+.ipynb_checkpoints/
+
+# Heavy regenerated result files (from run_all.py)
+output/raw_results/
+output/aggregated_results/
+output/logs/
+
+# Downloaded public datasets are intentionally not committed
+heart+disease/
+statlog+heart/
+heart-disease.zip
+statlog-heart.zip
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+# Paper outputs and private/local files
+IEEE ACCESS PAPER/access_revised.pdf
+IEEE ACCESS PAPER/CARE_QSearch_overleaf.zip
+IEEE ACCESS PAPER/_ Resubmission-Checklist-6.26.23.docx
+CARE_QSearch_overleaf.zip
+
+# Local Claude session transcript (private)
+claude-memory/
+
+# Paper source stays local, not on GitHub
+IEEE ACCESS PAPER/
