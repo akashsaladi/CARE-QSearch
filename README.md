@@ -1,174 +1,301 @@
+<div align="center">
+
 # CARE-QSearch
 
-CARE-QSearch is a reproducible applied quantum-computing experiment for resource-aware clinical relational retrieval. The task is not disease classification. Each patient row is treated as a database record, and each query is a conjunction of clinical predicates over heart-disease variables.
+**Grover search planning for clinical record retrieval, tested in simulation on two heart-disease datasets**
 
-The main idea is to make Grover-style relational search more resource-aware. Standard Grover search uses a fixed predicate oracle and an iteration count chosen for success. CARE-QSearch reorders predicates using selectivity and estimated gate cost. CARE-Fuse-95 then chooses a lower-cost Grover iteration count while keeping predicted success at least 95% of the standard Grover target.
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Qiskit](https://img.shields.io/badge/Qiskit-2.5.1-6929C4?logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
+[![License](https://img.shields.io/badge/License-not%20chosen-lightgrey)](#license)
 
-## Main Result
+[Overview](#overview) •
+[Results](#key-results) •
+[How it works](#how-it-works) •
+[Quick start](#quick-start) •
+[Project structure](#project-structure) •
+[Team](#team)
 
-The strongest supported claim is:
+<img src="output/figures/png/figure4_resource_tradeoff.png" width="80%" alt="Success probability against total resource cost for each search method">
 
-> CARE-QSearch improves or maintains retrieval success and reduces oracle-level depth/CX. CARE-Fuse-95 gives the best resource-success trade-off by preserving success close to standard Grover while reducing total resource cost in most paired runs.
+</div>
 
-Important caution:
+---
 
-> CARE does not reduce mean RAQC. RAQC has extreme outliers when success probability is very small, so RAQC should be reported with robust paired medians, not as a lower mean cost claim.
+## Table of contents
 
-Key values from the final run:
+- [Overview](#overview)
+- [Key results](#key-results)
+- [How it works](#how-it-works)
+- [Quick start](#quick-start)
+- [Usage](#usage)
+- [Project structure](#project-structure)
+- [Output files](#output-files)
+- [Documentation](#documentation)
+- [Troubleshooting](#troubleshooting)
+- [Team](#team)
+- [Acknowledgements](#acknowledgements)
+- [License](#license)
 
-| Comparison | Result |
-|---|---:|
-| CARE-QSearch-adaptive success vs standard Grover | `+0.0382` |
-| CARE oracle depth vs standard Grover | `-11.33` |
-| CARE CX count vs standard Grover | `-8.04` |
-| CARE-Fuse-95 success vs standard Grover | `+0.0058` |
-| CARE-Fuse-95 total resource cost vs standard Grover | `-288.22` |
-| CARE-Fuse-95 total-cost paired win rate | `95.38%` |
-| CARE-Fuse-95 success-retention paired rate | `98.64%` |
-| CARE-Fuse-95 paired median RAQC difference | `-160.79` |
-| Qiskit small-N validation cases | `96` |
+---
 
-## Main Plots
+## Overview
 
-### Study Design
+A clinician often wants every patient record that meets several conditions at once, for example "age over 60 and high cholesterol and angina during exercise". Grover's algorithm can in principle find such records in about √N steps instead of N. On today's small, noisy quantum machines, though, the circuit that checks the conditions (the oracle) and the number of Grover steps decide whether the search works at all. This project asks how much a planner can save by choosing the predicate order and the step count with cost in mind.
 
-![Study design](output/figures/png/figure1_study_design.png)
+What is in this repository:
 
-This plot shows the complete experiment flow: public clinical datasets, query generation, quantum retrieval methods, classical baselines, resource metrics, statistical tests, and Qiskit validation.
+- **Query generator**: builds conjunctive queries of 1 to 5 predicates over 13 clinical variables of the Cleveland and Statlog UCI heart-disease datasets.
+- **Search methods**: standard Grover, three ordering baselines (random, rarity-only, cost-only) and four CARE variants (oracle-M, adaptive, Fuse, Fuse-95).
+- **Benchmark**: 119,040 simulated runs over 6 database sizes (N = 8 to 256), 5 seeds, 4 noise levels and 5 missing-data levels, with classical baselines and paired statistical tests.
+- **Qiskit check**: a separate small-N run that transpiles circuits and compares their depth and CX count with the heuristic estimates.
 
-### Clean Performance
+> **Bottom line:** the useful result is the iteration policy. CARE-Fuse-95 keeps success within 95% of standard Grover in 98.6% of paired runs and cuts mean total cost by about 12%. The lower oracle depth and CX count of the CARE methods come from fixed order factors in [`src/grover.py`](src/grover.py) (0.84 for CARE, 1.00 for standard Grover), so they are assumptions of the cost model, not measurements. With the plain compute-uncompute oracle, gate count does not depend on predicate order at all. Everything here is simulation, and no hardware speedup is claimed.
 
-![Clean performance](output/figures/png/figure2_main_clean_performance.png)
+---
 
-This plot compares the main methods under clean conditions. CARE-QSearch-adaptive gives the highest success, while CARE-Fuse-95 keeps success close to standard Grover with lower resource cost.
+## Key results
 
-### Scaling and Oracle Cost
+Full benchmark, 12,480 runs per method, all conditions pooled.
 
-![Scaling and oracle cost](output/figures/png/figure3_scaling_and_oracle_cost.png)
+| Method | Success | Oracle depth | CX count | Total cost |
+|---|---:|---:|---:|---:|
+| standard Grover | 0.816 | 73.8 | 53.6 | 2464 |
+| random order | 0.816 | 76.5 | 55.7 | 2526 |
+| rarity-only order | 0.817 | 69.8 | 50.9 | 2377 |
+| cost-only order | 0.820 | 66.8 | 48.7 | 2310 |
+| CARE-QSearch-oracle-M | 0.823 | 62.4 | 45.6 | 2212 |
+| CARE-QSearch-adaptive | **0.855** | 62.4 | 45.6 | 9956 |
+| CARE-Fuse | 0.737 | 62.4 | 45.6 | **1571** |
+| **CARE-Fuse-95** | 0.822 | 62.4 | 45.6 | 2176 |
 
-This plot separates scaling behaviour from oracle-resource behaviour. CARE ordering reduces oracle depth and CX count relative to standard Grover.
+How to read it:
 
-### Resource Trade-Off
+- Depth and CX differences between methods equal the assumed order factors; see the note above.
+- CARE-QSearch-adaptive gains 0.038 in success, but at about four times the cost of standard Grover, because it runs up to eight rounds when the number of matches is unknown.
+- CARE-Fuse-95 against standard Grover, paired: success retained in 98.6% of pairs, lower total cost in 95.4% of pairs, mean cost change −288.
+- Qiskit check (96 small-N cases): the heuristic underestimates transpiled depth by a median 45% and CX by 35%.
 
-![Resource trade-off](output/figures/png/figure4_resource_tradeoff.png)
+Source: [`output/manuscript_summary/key_numbers.txt`](output/manuscript_summary/key_numbers.txt) and [`output/statistical_tests/paired_tests.csv`](output/statistical_tests/paired_tests.csv).
 
-This plot shows why the balanced claim uses CARE-Fuse-95. CARE-Fuse lowers cost more aggressively but gives lower success. CARE-Fuse-95 keeps success near standard Grover and improves total resource cost.
+<p align="center">
+  <img src="output/figures/png/figure2_main_clean_performance.png" width="85%" alt="Success, total cost, RAQC and resource utility per method under clean conditions"><br>
+  <em>Main metrics per method under clean (noise-free, no missing data) conditions.</em>
+</p>
 
-### Qiskit Validation
+---
 
-![Qiskit validation](output/figures/png/figure6_qiskit_validation.png)
+## How it works
 
-This plot shows the small-N Qiskit sanity check. Heuristic estimates understate absolute transpiled depth/CX, but the CARE-versus-standard resource-reduction trend is preserved.
+```mermaid
+flowchart LR
+    A["UCI heart-disease data"] --> B["Generate conjunctive queries"]
+    B --> C["Sample N-record subsets"]
+    C --> D["Order predicates<br/>(CARE score)"]
+    D --> E["Estimate oracle depth / CX"]
+    E --> F["Choose Grover iterations<br/>(policy)"]
+    F --> G["Success probability<br/>+ noise + shots"]
+    G --> H["Tables, figures,<br/>paired tests"]
+```
 
-## Datasets
+1. **Load data**: Cleveland (303 records) and Statlog (270 records), 13 clinical variables each ([`src/data_loader.py`](src/data_loader.py)).
+2. **Build queries**: 8 templates per dataset, each a conjunction of 1 to 5 predicates ([`src/query_generator.py`](src/query_generator.py)).
+3. **Order predicates**: CARE ranks predicates by rarity per unit gate cost; the baselines use written, random, rarity-only or cost-only order ([`src/care_qsearch.py`](src/care_qsearch.py)).
+4. **Estimate the oracle**: a heuristic depth and CX count per predicate plus the multi-controlled gate, scaled by the method's order factor ([`src/oracle.py`](src/oracle.py)).
+5. **Pick the iteration count**: standard rule, adaptive multi-round schedule, cheapest k above 50% success (Fuse), or cheapest k keeping 95% of the standard success (Fuse-95) ([`src/grover.py`](src/grover.py)).
+6. **Score the run**: exact Grover success probability, attenuated by an analytic noise model, then sampled with finite shots ([`src/noise.py`](src/noise.py), [`src/metrics.py`](src/metrics.py)).
+7. **Analyse**: Wilcoxon paired tests with Holm correction, Excel tables and PNG figures ([`src/statistics.py`](src/statistics.py), [`src/tables.py`](src/tables.py), [`src/plotting.py`](src/plotting.py)).
 
-Two UCI heart-disease datasets are used, but the data files are not committed to this repository:
+---
 
-| Dataset | Records | Features | Missing values |
-|---|---:|---:|---:|
-| Cleveland | 303 | 13 | 6 |
-| Statlog | 270 | 13 | 0 |
+## Quick start
 
-Official dataset pages:
+### Prerequisites
 
-- Cleveland source: [UCI Heart Disease](https://archive.ics.uci.edu/dataset/45/heart+disease)
-- Statlog source: [UCI Statlog Heart](https://archive-beta.ics.uci.edu/dataset/145/statlog%2Bheart)
+- Python 3.11 or newer (the published results were produced with Python 3.14.3)
+- Qiskit and Qiskit Aer only for the small-N validation; the main run does not need them
 
-Clinical variables used:
-
-`age`, `sex`, `cp`, `trestbps`, `chol`, `fbs`, `restecg`, `thalach`, `exang`, `oldpeak`, `slope`, `ca`, `thal`
-
-Download the datasets before running:
+### 1. Clone the repository
 
 ```bash
-curl -L -o heart-disease.zip "https://archive.ics.uci.edu/static/public/45/heart+disease.zip"
-mkdir -p "heart+disease"
-unzip -o heart-disease.zip -d "heart+disease"
-
-curl -L -o statlog-heart.zip "https://archive.ics.uci.edu/static/public/145/statlog+heart.zip"
-mkdir -p "statlog+heart"
-unzip -o statlog-heart.zip -d "statlog+heart"
+git clone https://github.com/akashsaladi/CARE-QSearch.git
+cd CARE-QSearch
 ```
 
-Expected local files after download:
+### 2. Install dependencies
 
-```text
-heart+disease/processed.cleveland.data
-statlog+heart/heart.dat
+Windows (PowerShell):
+
+```powershell
+python -m pip install -r requirements.txt
 ```
 
-## Repository Structure
-
-```text
-.
-├── src/                           # Experiment implementation
-├── output/
-│   ├── figures/png/               # Main PNG figures only
-│   ├── tables/excel/              # Excel result tables
-│   ├── manuscript_summary/         # Key numbers and claim support
-│   ├── qiskit_validation/          # Small-N Qiskit sanity check
-│   ├── queries/                    # Generated and manual query definitions
-│   ├── reproducibility/            # Seeds, environment, and subsets
-│   └── statistical_tests/          # Paired statistical tests
-├── run_all.py                     # Main entry point
-├── requirements.txt               # Python dependencies
-└── RUN_COMMANDS.md                # Exact commands for reruns
-```
-
-The full raw result CSV is not committed because it is large and can be regenerated.
-Dataset folders are also not committed. Use the download commands above.
-
-## Install
+macOS / Linux:
 
 ```bash
 python3 -m pip install -r requirements.txt
 ```
 
-Qiskit/Aer is optional for the main experiment. The default full run uses transparent heuristic resource estimates. Qiskit validation is available as a separate small-N sanity check.
+To match the versions used for the published results, install from the frozen list instead: `output/reproducibility/requirements_freeze.txt`.
 
-## Run
+### 3. Download the datasets
 
-Smoke test:
+The data is not stored in this repository. The code expects `heart+disease/processed.cleveland.data` and `statlog+heart/heart.dat` in the repository root.
 
-```bash
-MPLCONFIGDIR=/private/tmp/mplconfig python3 run_all.py --mode smoke --force
+Windows (PowerShell):
+
+```powershell
+Invoke-WebRequest "https://archive.ics.uci.edu/static/public/45/heart+disease.zip" -OutFile heart-disease.zip
+Expand-Archive heart-disease.zip -DestinationPath "heart+disease" -Force
+Invoke-WebRequest "https://archive.ics.uci.edu/static/public/145/statlog+heart.zip" -OutFile statlog-heart.zip
+Expand-Archive statlog-heart.zip -DestinationPath "statlog+heart" -Force
 ```
 
-Full experiment, replacing old generated outputs:
+macOS / Linux:
 
 ```bash
-MPLCONFIGDIR=/private/tmp/mplconfig python3 run_all.py --mode full --force
+curl -L -o heart-disease.zip "https://archive.ics.uci.edu/static/public/45/heart+disease.zip"
+unzip -o heart-disease.zip -d "heart+disease"
+curl -L -o statlog-heart.zip "https://archive.ics.uci.edu/static/public/145/statlog+heart.zip"
+unzip -o statlog-heart.zip -d "statlog+heart"
 ```
 
-Regenerate tables and summaries from existing raw results:
+### 4. Run
+
+Start with the smoke test, a reduced grid (2 seeds, N = 8 and 16, two noise levels):
 
 ```bash
-MPLCONFIGDIR=/private/tmp/mplconfig python3 run_all.py --mode analysis-only --force
+python run_all.py --mode smoke --force
 ```
 
-Regenerate plots from existing raw results:
+Then the full benchmark:
 
 ```bash
-MPLCONFIGDIR=/private/tmp/mplconfig python3 run_all.py --mode plots-only --force
+python run_all.py --mode full --force
 ```
 
-Small-N Qiskit validation:
+Outputs go to `output/`. **Note:** with `--force`, the `smoke` and `full` modes delete the whole `output/` folder first, including the result files committed here. Commit or copy them before rerunning if you want to compare.
 
-```bash
-MPLCONFIGDIR=/private/tmp/mplconfig python3 run_all.py --mode qiskit-validation
-```
+---
 
-## Outputs
+## Usage
 
-Important generated artifacts:
+All modes run through `run_all.py --mode <mode>` (use `python3` on macOS / Linux).
 
-| Path | Content |
+| Command | What it does |
 |---|---|
-| `output/figures/png/` | Main paper-ready PNG plots |
-| `output/tables/excel/all_tables.xlsx` | Combined Excel workbook |
-| `output/tables/excel/table*.xlsx` | Individual result tables |
-| `output/manuscript_summary/key_numbers.txt` | Main numeric claims |
-| `output/manuscript_summary/results_summary.md` | Publishable-status summary |
-| `output/qiskit_validation/qiskit_smallN_validation.xlsx` | Qiskit sanity-check workbook |
-| `output/statistical_tests/paired_tests.csv` | Paired statistical tests |
+| `python run_all.py --mode smoke --force` | Small grid to check the setup works |
+| `python run_all.py --mode full --force` | Full 119,040-run benchmark, tables and figures |
+| `python run_all.py --mode analysis-only --force` | Rebuilds tables and summaries from existing raw results |
+| `python run_all.py --mode plots-only --force` | Rebuilds figures from existing raw results |
+| `python run_all.py --mode qiskit-validation` | Small-N Qiskit transpilation check |
 
+`analysis-only` and `plots-only` need `output/raw_results/`, which is produced by a `full` run and is not committed.
+
+**Changing settings:** the grid lives at the top of [`src/config.py`](src/config.py):
+
+```python
+SEEDS_FULL = [11, 22, 33, 44, 55]
+N_FULL = [8, 16, 32, 64, 128, 256]
+MISSINGNESS_FULL = [0.0, 0.05, 0.10, 0.20, 0.30]
+```
+
+Noise levels (`NOISE_LEVELS_FULL`) and the cost weight `alpha_2q` are in the same file. To use Qiskit resource counts inside a normal run, set `CARE_USE_QISKIT=1` (only practical for small N).
+
+---
+
+## Project structure
+
+```
+CARE-QSearch/
+├── README.md               ← you are here
+├── RUN_COMMANDS.md         ← run commands with extra notes
+├── requirements.txt        ← dependencies
+├── run_all.py              ← entry point
+├── src/
+│   ├── config.py           ← grid, seeds, noise levels, paths
+│   ├── data_loader.py      ← loads the two UCI datasets
+│   ├── query_generator.py  ← builds conjunctive queries
+│   ├── care_qsearch.py     ← CARE score and predicate ordering
+│   ├── oracle.py           ← marked set and oracle resource estimates
+│   ├── grover.py           ← iteration policies, order factors, success
+│   ├── noise.py            ← analytic noise model
+│   ├── classical_search.py ← classical baselines
+│   ├── metrics.py          ← RAQC, utility and other metrics
+│   ├── statistics.py       ← paired Wilcoxon tests, Holm correction
+│   ├── qiskit_validation.py← small-N transpilation check
+│   ├── tables.py           ← Excel tables
+│   ├── plotting.py         ← figures
+│   ├── run_experiments.py  ← pipeline and command-line modes
+│   ├── pandas_compat.py    ← pandas settings
+│   └── utils.py            ← file and logging helpers
+└── output/                 ← results from the published run
+```
+
+---
+
+## Output files
+
+| File | What it contains |
+|---|---|
+| `output/manuscript_summary/key_numbers.txt` | Headline numbers from the run |
+| `output/manuscript_summary/best_results.csv` | Best method per metric |
+| `output/manuscript_summary/claim_support_matrix.csv` | Each claim with its supporting metric and test |
+| `output/tables/excel/all_tables.xlsx` | All result tables in one workbook |
+| `output/tables/excel/table*.xlsx` | Individual tables (scaling, ordering ablation, noise, missing data, …) |
+| `output/statistical_tests/paired_tests.csv` | Paired Wilcoxon tests with Holm correction |
+| `output/qiskit_validation/qiskit_smallN_validation.xlsx` | Heuristic vs transpiled depth and CX, 96 cases |
+| `output/queries/generated_queries.csv` | Every query used in the benchmark |
+| `output/reproducibility/seeds.json`, `subsets.csv` | Seeds and sampled record subsets |
+| `output/reproducibility/requirements_freeze.txt` | Exact package versions of the published run |
+| `output/figures/png/` | Figures 1 to 4 and 6 |
+| `output/circuits/` | Example oracle and Grover circuits (PNG and text) |
+| `output/raw_results/` | Per-run results (created by a full run, not committed) |
+
+---
+
+## Documentation
+
+| Document | Who it is for |
+|---|---|
+| [`RUN_COMMANDS.md`](RUN_COMMANDS.md) | Anyone rerunning the experiments |
+| [`output/manuscript_summary/results_summary.md`](output/manuscript_summary/results_summary.md) | Summary of the published run |
+| [`output/qiskit_validation/qiskit_validation_summary.md`](output/qiskit_validation/qiskit_validation_summary.md) | Details of the Qiskit check |
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `FileNotFoundError` for `processed.cleveland.data` or `heart.dat` | Download the datasets (step 3) into the repository root. |
+| Qiskit or Qiskit Aer crashes (segfault) | Leave `CARE_USE_QISKIT` unset; the main run does not use Qiskit. |
+| Matplotlib cannot write its config or cache folder | Set `MPLCONFIGDIR` to a writable folder, e.g. `$env:MPLCONFIGDIR="$env:TEMP\mplconfig"` (PowerShell) or `export MPLCONFIGDIR=/tmp/mplconfig`. |
+| `analysis-only` or `plots-only` finds no results | Run `--mode full` first; raw results are not committed. |
+| Committed outputs disappeared | `--force` with `smoke` or `full` clears `output/`. Restore with `git checkout -- output`. |
+
+---
+
+## Team
+
+| Name | Role | GitHub |
+|---|---|---|
+| **Diwakar Diwakar** | Original experiment code | [@diwakardkk](https://github.com/diwakardkk) |
+| **Varsha Santosh Sambhaje** | Co-author | not listed |
+| **Harsha Siva Akash Saladi** | Revision analysis, repository maintainer | [@akashsaladi](https://github.com/akashsaladi) |
+
+SRM University-AP, Andhra Pradesh, India. An accompanying paper is under review.
+
+---
+
+## Acknowledgements
+
+- Cleveland heart-disease data: Janosi, Steinbrunn, Pfisterer and Detrano, [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/45/heart+disease)
+- Statlog (Heart) data: [UCI Machine Learning Repository](https://archive.ics.uci.edu/dataset/145/statlog+heart)
+- [Qiskit](https://www.ibm.com/quantum/qiskit), NumPy, pandas, SciPy, Matplotlib, scikit-learn and openpyxl
+- SRM University-AP for academic and computing support
+
+---
+
+## License
+
+No license chosen yet, so all rights are reserved. Contact the authors before reusing the code.
