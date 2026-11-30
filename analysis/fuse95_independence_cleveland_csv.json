@@ -1,0 +1,122 @@
+{
+ "overall": {
+  "independence": {
+   "cells": 240.0,
+   "mean_M": 12.6125,
+   "mean_Mhat_over_M": 0.7436,
+   "mean_k": 2.8083,
+   "mean_k_std": 2.125,
+   "retention_rate": 0.575,
+   "mean_shortfall_given_violation": 0.4726,
+   "max_shortfall": 0.9269,
+   "mean_P": 0.7018,
+   "mean_P_std": 0.9214,
+   "mean_cost_ratio": 1.1314
+  },
+  "joint": {
+   "cells": 240.0,
+   "mean_M": 12.6125,
+   "mean_Mhat_over_M": 1.0,
+   "mean_k": 2.0083,
+   "mean_k_std": 2.125,
+   "retention_rate": 1.0,
+   "mean_shortfall_given_violation": 0.0,
+   "max_shortfall": 0.0,
+   "mean_P": 0.9219,
+   "mean_P_std": 0.9214,
+   "mean_cost_ratio": 0.853
+  }
+ },
+ "by_K": [
+  {
+   "estimator": "independence",
+   "K": 1,
+   "cells": 90.0,
+   "mean_M": 24.5667,
+   "mean_Mhat_over_M": 1.0,
+   "mean_k": 0.9,
+   "mean_k_std": 1.0111,
+   "retention_rate": 1.0,
+   "mean_shortfall_given_violation": 0.0,
+   "max_shortfall": 0.0,
+   "mean_P": 0.8607,
+   "mean_P_std": 0.8552,
+   "mean_cost_ratio": 0.8194
+  },
+  {
+   "estimator": "independence",
+   "K": 2,
+   "cells": 30.0,
+   "mean_M": 14.0667,
+   "mean_Mhat_over_M": 0.7921,
+   "mean_k": 1.5333,
+   "mean_k_std": 1.2333,
+   "retention_rate": 0.7,
+   "mean_shortfall_given_violation": 0.2458,
+   "max_shortfall": 0.7,
+   "mean_P": 0.8235,
+   "mean_P_std": 0.9111,
+   "mean_cost_ratio": 1.1755
+  },
+  {
+   "estimator": "independence",
+   "K": 3,
+   "cells": 120.0,
+   "mean_M": 3.2833,
+   "mean_Mhat_over_M": 0.5392,
+   "mean_k": 4.5583,
+   "mean_k_std": 3.1833,
+   "retention_rate": 0.225,
+   "mean_shortfall_given_violation": 0.4946,
+   "max_shortfall": 0.9269,
+   "mean_P": 0.5522,
+   "mean_P_std": 0.9736,
+   "mean_cost_ratio": 1.3544
+  },
+  {
+   "estimator": "joint",
+   "K": 1,
+   "cells": 90.0,
+   "mean_M": 24.5667,
+   "mean_Mhat_over_M": 1.0,
+   "mean_k": 0.9,
+   "mean_k_std": 1.0111,
+   "retention_rate": 1.0,
+   "mean_shortfall_given_violation": 0.0,
+   "max_shortfall": 0.0,
+   "mean_P": 0.8607,
+   "mean_P_std": 0.8552,
+   "mean_cost_ratio": 0.8194
+  },
+  {
+   "estimator": "joint",
+   "K": 2,
+   "cells": 30.0,
+   "mean_M": 14.0667,
+   "mean_Mhat_over_M": 1.0,
+   "mean_k": 1.1667,
+   "mean_k_std": 1.2333,
+   "retention_rate": 1.0,
+   "mean_shortfall_given_violation": 0.0,
+   "max_shortfall": 0.0,
+   "mean_P": 0.9122,
+   "mean_P_std": 0.9111,
+   "mean_cost_ratio": 0.8774
+  },
+  {
+   "estimator": "joint",
+   "K": 3,
+   "cells": 120.0,
+   "mean_M": 3.2833,
+   "mean_Mhat_over_M": 1.0,
+   "mean_k": 3.05,
+   "mean_k_std": 3.1833,
+   "retention_rate": 1.0,
+   "mean_shortfall_given_violation": 0.0,
+   "max_shortfall": 0.0,
+   "mean_P": 0.9703,
+   "mean_P_std": 0.9736,
+   "mean_cost_ratio": 0.8721
+  }
+ ]
+}

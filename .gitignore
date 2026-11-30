@@ -27,7 +27,6 @@ statlog-heart.zip
 *.fls
 
 # Paper outputs and private/local files
-IEEE ACCESS PAPER/access_revised.pdf
 IEEE ACCESS PAPER/CARE_QSearch_overleaf.zip
 IEEE ACCESS PAPER/_ Resubmission-Checklist-6.26.23.docx
 CARE_QSearch_overleaf.zip
@@ -35,5 +34,3 @@ CARE_QSearch_overleaf.zip
 # Local Claude session transcript (private)
 claude-memory/
 
-# Paper source stays local, not on GitHub
-IEEE ACCESS PAPER/

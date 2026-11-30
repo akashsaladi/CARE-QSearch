@@ -1,0 +1,25 @@
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{amsmath,amssymb}
+\usepackage{tikz}\usetikzlibrary{arrows.meta,calc}
+\hyphenpenalty=10000 \exhyphenpenalty=10000 \tolerance=10000 \emergencystretch=3em
+\begin{document}
+\begin{tikzpicture}[
+  box/.style={draw, thick, align=center, text width=29mm, minimum height=13mm, inner sep=3pt, font=\footnotesize},
+  arr/.style={-{Stealth[length=2.4mm]}, thick}]
+% row 1: left to right
+\node[box] (data)  at (0,0)    {Clinical records\\(Cleveland, Statlog)};
+\node[box] (query) at (4.0,0)  {Conjunctive query\\$Q=\bigwedge_j c_j$};
+\node[box] (stats) at (8.0,0)  {Subset statistics:\\prevalence $\hat s_j$,\\cost $G(c_j)$};
+\node[box] (plan)  at (12.0,0) {Predicate ranking\\(CARE score or\\greedy expected cost)};
+\node[box] (est)   at (16.0,0) {Marked-count\\estimate $\hat M$\\(joint selectivity)};
+% row 2: right to left
+\node[box] (iter)   at (16.0,-3.0) {Iteration policy:\\$k_{\mathrm{std}}$, $k_{\mathrm{opt}}$,\\adaptive, Fuse, Fuse-95};
+\node[box] (oracle) at (12.0,-3.0) {Oracle circuit:\\compute, phase,\\uncompute};
+\node[box] (grover) at (8.0,-3.0)  {Grover circuit\\$(O_\pi D)^k$};
+\node[box] (out)    at (4.0,-3.0)  {Measured index and\\classical verification};
+\node[box] (eval)   at (8.0,-6.0)  {Evaluation: oracle depth, CX,\\total cost, RAQC, success};
+\draw[arr] (data)--(query); \draw[arr] (query)--(stats); \draw[arr] (stats)--(plan); \draw[arr] (plan)--(est);
+\draw[arr] (est)--(iter); \draw[arr] (plan)--(oracle); \draw[arr] (iter)--(oracle);
+\draw[arr] (oracle)--(grover); \draw[arr] (grover)--(out); \draw[arr] (grover)--(eval);
+\end{tikzpicture}
+\end{document}

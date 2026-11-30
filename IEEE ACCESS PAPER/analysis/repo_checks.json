@@ -1,0 +1,253 @@
+{
+ "indep": {
+  "n_multi": 10,
+  "ratio_median": 0.5823483847677554,
+  "ratio_min": 0.34117030849334423,
+  "ratio_max": 0.9958847736625512,
+  "ratio_mean": 0.6530893311681136,
+  "rows": [
+   {
+    "query": "cleveland_Q001",
+    "K": 2,
+    "N": 303,
+    "M": 47,
+    "M_indep": 39.63,
+    "ratio": 0.843
+   },
+   {
+    "query": "cleveland_Q002",
+    "K": 3,
+    "N": 303,
+    "M": 15,
+    "M_indep": 8.632,
+    "ratio": 0.575
+   },
+   {
+    "query": "cleveland_Q003",
+    "K": 3,
+    "N": 303,
+    "M": 5,
+    "M_indep": 4.396,
+    "ratio": 0.879
+   },
+   {
+    "query": "cleveland_Q004",
+    "K": 4,
+    "N": 303,
+    "M": 3,
+    "M_indep": 1.681,
+    "ratio": 0.56
+   },
+   {
+    "query": "cleveland_Q005",
+    "K": 5,
+    "N": 303,
+    "M": 2,
+    "M_indep": 0.682,
+    "ratio": 0.341
+   },
+   {
+    "query": "cleveland_Q006",
+    "K": 1,
+    "N": 303,
+    "M": 105,
+    "M_indep": 105.0,
+    "ratio": 1.0
+   },
+   {
+    "query": "cleveland_Q007",
+    "K": 1,
+    "N": 303,
+    "M": 60,
+    "M_indep": 60.0,
+    "ratio": 1.0
+   },
+   {
+    "query": "cleveland_Q008",
+    "K": 1,
+    "N": 303,
+    "M": 91,
+    "M_indep": 91.0,
+    "ratio": 1.0
+   },
+   {
+    "query": "statlog_Q001",
+    "K": 2,
+    "N": 270,
+    "M": 46,
+    "M_indep": 38.4,
+    "ratio": 0.835
+   },
+   {
+    "query": "statlog_Q002",
+    "K": 3,
+    "N": 270,
+    "M": 14,
+    "M_indep": 8.249,
+    "ratio": 0.589
+   },
+   {
+    "query": "statlog_Q003",
+    "K": 3,
+    "N": 270,
+    "M": 4,
+    "M_indep": 3.984,
+    "ratio": 0.996
+   },
+   {
+    "query": "statlog_Q004",
+    "K": 4,
+    "N": 270,
+    "M": 3,
+    "M_indep": 1.68,
+    "ratio": 0.56
+   },
+   {
+    "query": "statlog_Q005",
+    "K": 5,
+    "N": 270,
+    "M": 2,
+    "M_indep": 0.703,
+    "ratio": 0.352
+   },
+   {
+    "query": "statlog_Q006",
+    "K": 1,
+    "N": 270,
+    "M": 84,
+    "M_indep": 84.0,
+    "ratio": 1.0
+   },
+   {
+    "query": "statlog_Q007",
+    "K": 1,
+    "N": 270,
+    "M": 54,
+    "M_indep": 54.0,
+    "ratio": 1.0
+   },
+   {
+    "query": "statlog_Q008",
+    "K": 1,
+    "N": 270,
+    "M": 80,
+    "M_indep": 80.0,
+    "ratio": 1.0
+   }
+  ]
+ },
+ "ordering": {
+  "all_invariant": true,
+  "mean_reduction": {
+   "tau2": {
+    "care": 0.0,
+    "cost": 0.0,
+    "rarity": 0.0,
+    "asc_depth": 0.0
+   },
+   "tau12": {
+    "care": 0.0,
+    "cost": 0.0,
+    "rarity": 0.0,
+    "asc_depth": 0.0
+   }
+  },
+  "n_queries": 10,
+  "n_with_gain_care_tau12": 0,
+  "n_with_gain_ascdepth_tau12": 0
+ },
+ "order_factors": {
+  "standard_grover": 1.0,
+  "random_order_grover": 1.03,
+  "rarity_only_grover": 0.94,
+  "gate_cost_only_grover": 0.9,
+  "CARE-QSearch-oracle-M": 0.84,
+  "CARE-QSearch-adaptive": 0.84,
+  "CARE-Fuse": 0.84,
+  "CARE-Fuse-95": 0.84
+ },
+ "ablation": [
+  {
+   "method": "CARE-Fuse",
+   "runs": 12480,
+   "success": 0.7374,
+   "depth": 62.4167,
+   "CX": 45.5833,
+   "total_cost": 1571.139,
+   "utility": 0.0043
+  },
+  {
+   "method": "CARE-Fuse-95",
+   "runs": 12480,
+   "success": 0.8223,
+   "depth": 62.4167,
+   "CX": 45.5833,
+   "total_cost": 2175.8496,
+   "utility": 0.0043
+  },
+  {
+   "method": "CARE-QSearch-adaptive",
+   "runs": 12480,
+   "success": 0.8547,
+   "depth": 62.4167,
+   "CX": 45.5833,
+   "total_cost": 9955.7712,
+   "utility": 0.0008
+  },
+  {
+   "method": "CARE-QSearch-oracle-M",
+   "runs": 12480,
+   "success": 0.8225,
+   "depth": 62.4167,
+   "CX": 45.5833,
+   "total_cost": 2211.7666,
+   "utility": 0.0017
+  },
+  {
+   "method": "gate_cost_only_grover",
+   "runs": 12480,
+   "success": 0.8205,
+   "depth": 66.7708,
+   "CX": 48.6667,
+   "total_cost": 2309.6933,
+   "utility": 0.0017
+  },
+  {
+   "method": "random_order_grover",
+   "runs": 12480,
+   "success": 0.8156,
+   "depth": 76.4792,
+   "CX": 55.7292,
+   "total_cost": 2525.6698,
+   "utility": 0.0016
+  },
+  {
+   "method": "rarity_only_grover",
+   "runs": 12480,
+   "success": 0.8172,
+   "depth": 69.8333,
+   "CX": 50.8958,
+   "total_cost": 2377.1601,
+   "utility": 0.0016
+  },
+  {
+   "method": "standard_grover",
+   "runs": 12480,
+   "success": 0.8165,
+   "depth": 73.75,
+   "CX": 53.625,
+   "total_cost": 2464.0683,
+   "utility": 0.0016
+  }
+ ],
+ "floor_rule_grid": {
+  "cells": 126,
+  "subopt": 3,
+  "frac": 0.023809523809523808,
+  "mean_short": 0.000630679335223423,
+  "mean_short_given": 0.02648853207938377,
+  "mean_P_code": 0.9639451994293537,
+  "mean_P_opt": 0.9645758787645772,
+  "n_k0": 0
+ }
+}
