@@ -1,0 +1,14 @@
+Illustrative three-predicate oracle (unit costs are examples, not benchmark values)
+tau = Toffoli-ladder rung depth = 12
+
+predicates: c1: age in [a,b] (T=7, d=84); c2: chol > t (T=5, d=60); c3: exang = 1 (T=2, d=24)
+
+order                        Toffoli count  depth (shared)  depth (fan-out)
+c1->c2->c3                              32             384              216
+c1->c3->c2                              32             384              216
+c2->c1->c3                              32             384              216
+c2->c3->c1                              32             384              192
+c3->c1->c2                              32             384              216
+c3->c2->c1                              32             384              192
+
+random-testing proposition (300 random instances, all orderings): True

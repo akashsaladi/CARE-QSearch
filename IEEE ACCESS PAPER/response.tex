@@ -1,0 +1,101 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage{xcolor}\usepackage{hyperref}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\newcommand{\done}{\textcolor{green!45!black}{\textbf{[Done]}}}
+\newcommand{\partly}{\textcolor{orange!80!black}{\textbf{[Partly done]}}}
+\newcommand{\open}{\textcolor{red!75!black}{\textbf{[Not done]}}}
+\newcommand{\cm}[2]{\medskip\textbf{#1.} \emph{#2}\par}
+\begin{document}
+\begin{center}{\Large\bfseries Response to Reviewers}\\[2pt]
+\emph{CARE-QSearch: Resource-Aware Quantum Predicate Search for Clinical Relational Data}\end{center}
+
+We thank the reviewers. In preparing the revision we read the experiment code line by line against the manuscript and found several places where the first version did not describe what the code does. We have corrected the manuscript accordingly, and this changes the main claims. In particular:
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item The oracle-level reductions (about 15\% in depth and CX count) are produced in the benchmark by method-specific \emph{order factors} (CARE 0.84, cost-only 0.90, rarity-only 0.94, random 1.03, standard 1.00) multiplied into a predicate-cost sum that is itself independent of the predicate order. They are assumptions of the cost model, not measured on compiled circuits. The small Qiskit check applies the same factor to the transpiled counts and compiles a truth-table oracle that does not depend on predicate order, so it validates absolute scale only. The manuscript now says so, and the abstract, discussion and conclusion no longer present these reductions as an empirical finding.
+\item The iteration rule printed in the paper ($\max\{1,\mathrm{round}(\frac\pi4\sqrt{N/M})\}$), the CARE score ($(1-\hat s)/G$) and the marked-count estimate (independence product) differ from the code (floor of the asymptotic rule, logarithmic rarity per cost, and the empirical joint selectivity). The equations now match the code.
+\end{itemize}
+\textbf{Legend.} \done\ changed in the manuscript. \partly\ changed, with a limitation stated. \open\ not done, and stated as a limitation or future work. Table and figure numbers refer to the revised manuscript.
+
+\section*{Reviewer 4}
+\cm{1}{Eq.~(2) is not optimal Grover; the headline success gain measures its error.}
+We reproduced the calculation for the printed formula (suboptimal in 81 of 126 cells, mean shortfall 0.216; the three quoted cells match). However the benchmark code implements $\lfloor\frac\pi4\sqrt{N/M}\rfloor$, not the printed rule. That rule is suboptimal in only 3 of 126 cells (mean shortfall 0.0006) and 57 of 498 cells over all $M<N$ (0.025) (Table~5), so the baseline of the benchmark is close to the exact optimum and the +0.038 gain of CARE-adaptive is not the recovery of a rounding error. Its source is the unknown-$M$ schedule of up to eight rounds, whose success is $1-\prod_r(1-P_{k_r})$ at about four times the cost; the manuscript now says so. Eq.~(2) is corrected, the exact rule is added as Eq.~(3), and the Fuse-95 reference is stated explicitly. Success is stated to be independent of predicate order (Section III-B), and the sentence on the ``interaction between oracle planning and iteration policy'' was removed. \partly\ We did not rerun the full benchmark with the exact rule as an additional baseline; the grid analysis suggests the effect would be small.
+
+\cm{2}{The oracle cost model is not in the paper.}
+\done\ Section III-C gives the construction, the per-predicate cost table (Table~2), the formulas for oracle depth, CX, cost and total cost (Eqs.~4--7), and two propositions: gate count and shared-line depth are order-invariant; depth is order-dependent only under parallel evaluation. We agree that classical short-circuit evaluation does not transfer. In the benchmark's own cost model every ordering gives identical oracle depth and CX count (checked on all 16 queries), and the parallel-depth model gives no reduction on the 10 multi-predicate queries. The order enters only through the assumed factors of Table~3. A three-predicate example with illustrative costs is given (Table~4, Fig.~2).
+
+\cm{3}{Independence assumption; report $\hat M/M$.}
+\done\ The code does not use the independence product; it uses the empirical joint selectivity of the $N$-record subset, so the Fuse policies are planned with the true $M$ (stated as an assumption). On the real queries the independence product underestimates $M$ on every multi-predicate query, with $\hat M/M$ from 0.34 to 1.00 and median 0.58 (Table~9). We did not simulate the constraint under that estimate.
+
+\cm{4}{Success and cost are not measured in the same regime; name the model.}
+\done\ Section III-F names the model: analytic attenuation $e^{-p_{2q}\mathrm{CX}}(1-p_{ro})^n$ of the exact Grover probability followed by binomial shot sampling, with four noise levels; no simulator or backend is used. The attenuation does not scale with the number of iterations, as the reviewer suspected. We added a depth-dependent depolarising analysis (Table~11). \partly\ A circuit-level noisy simulation was not run.
+
+\cm{5}{Table 4 lacks the heuristic side.}
+\done\ Table~10 lists the heuristic and transpiled depth and CX for the same 32 cases per method (heuristic means 85.0/72.0/72.0 depth, 53.4/45.4/45.4 CX). The population difference noted by the reviewer is confirmed.
+
+\cm{6}{The grid does not reconcile.}
+\done\ $16\times5\times6=480$ cells, each with 40 classical rows (4 methods $\times$ 5 missingness levels $\times$ 2 policies) and 208 quantum rows (8 methods $\times$ 26 settings), i.e.\ 248 rows per cell and 119{,}040 in total (Section III-A). Seeds, subsets and queries are stored in the repository.
+
+\cm{7}{Baseline ordering; make the ablation a table.}
+\done\ The baseline order is the order in which predicates are written in the query. Table~7 gives the ablation over all conditions for standard, random, rarity-only, cost-only, CARE-oracle-M, adaptive, Fuse and Fuse-95. It shows that depth and CX differences between orders with the same $k$ are exactly the factors of Table~3, and decomposes the total-cost change of Fuse-95 (11.7\%) into 10.2 points from the order factor and 1.6 from the iteration policy.
+
+\cm{8}{RAQC missing from tables.}
+\done\ Median RAQC is added to Tables~7 and~8. Following the repository, the text states that the mean per-run RAQC is not reduced by any CARE variant (outliers at near-zero success) and that CARE-adaptive has the highest median RAQC.
+
+\cm{9}{Table 2 and Table 3 disagree in sign.}
+\done\ The text states $-0.002$ (clean) versus $+0.006$ (all conditions; median 0) and that neither is a reliable gain; the all-condition gain is partly produced by the noise term and the order factor.
+
+\cm{10}{False precision.} \done\ Values are rounded.
+\cm{11}{Discuss Kimura and Takita.} \done\ Introduction and Section II: what that work permutes, how it minimises (EXORCISM, literal-count proxy, simulated annealing), its limitations, and the difference from predicate ordering.
+\cm{12}{Template boilerplate and running head.} \done\ Removed and corrected.
+
+\section*{Reviewer 3}
+\cm{1}{Explicit reversible circuits, ancilla and uncomputation.} \partly\ Construction, ancilla (one flag per predicate) and uncomputation are specified in Section III-C. We show that order does not change gate count, and no compiled predicate-based oracle was compared across orderings.
+\cm{2}{Ablation under identical iteration counts.} \done\ Table~7 and the decomposition above (see R4-7).
+\cm{3}{Estimated versus actual $M$; empty results.} \done\ See R4-3. $M=0$ is handled by classical verification of the returned index; queries with $M=0$ or $M\ge N$ are excluded.
+\cm{4}{Compliance with the 95\% constraint.} \partly\ The success-retention rate, evaluated on realised success over matched pairs, is 98.64\%, with the exact definition now in Section III-E. The size of violations and the sensitivity to $\hat M$ were not computed; the Fuse policies use the true $M$.
+\cm{5}{Larger circuit-level validation.} \open\ The Qiskit check remains $N\le32$; transpiler settings (basis gates, optimisation level 1, no coupling map) are stated, and its limits are explained (it does not test ordering). Larger-$N$ and complete-circuit transpilation are listed as future work.
+\cm{6}{Table 2 versus Table 3; CARE-adaptive cost; confidence intervals.} \done\ Sign reversal explained (R4-9); the 4$\times$ cost of CARE-adaptive is explained by its repeated rounds. Paired medians, Wilcoxon $p$ values and Holm correction are reported for 6{,}240 pairs (Table~8). \partly\ Bootstrap confidence intervals were not computed.
+\cm{7}{Dataset scale, data loading, conventional baselines.} \partly\ Data-loading assumptions are stated in Section III-G, and the four classical baselines of the benchmark are mentioned; no larger scale was simulated and no end-to-end advantage is claimed.
+\cm{8}{Reproducibility.} \partly\ Query generation, subset construction, missingness, noise levels and seeds are now described, the repository link is given, and the analysis scripts are supplied. Package versions in \texttt{requirements.txt} are unpinned and should be pinned.
+
+\section*{Reviewer 2}
+\cm{1}{Abstract.} \done\ Rewritten.
+\cm{2}{Novelty.} \done\ The contribution is narrowed and positioned against Kimura and Takita and classical planning; the paper no longer claims measured ordering savings.
+\cm{3}{More recent related articles.} \done\ Added references on reversible logic, comparators, Grover resource estimation, QRAM and selectivity estimation; the new bibliographic details should be verified before submission.
+\cm{4}{Block diagram.} \done\ Fig.~1.
+\cm{5}{Algorithmic expressions.} \done\ Algorithm~1 rewritten to match the code.
+\cm{6}{Strong baselines.} \partly\ Random, rarity-only, cost-only and CARE-oracle-M orderings are compared at equal $k$; comparator-optimised, ESOP and backend-aware baselines remain future work.
+\cm{7}{Compare with earlier studies.} \done\ Section II; no quantitative comparison with Kimura and Takita is possible on a common benchmark.
+\cm{8}{Conclusion and future directions.} \done\ Rewritten.
+
+\section*{Reviewer 1}
+\cm{1}{Reliability of the heuristic cost model at scale.} \partly\ The model is now explicit, its order factors are identified as assumptions, and heuristic counts are shown to understate transpiled counts. Larger-$N$ validation is future work.
+\cm{2}{Small datasets.} \done\ Limitations.
+\cm{3}{Simulation-based nature and hardware requirements.} \done\ Abstract, Section III-G and limitations.
+\cm{4}{Other oracle-optimisation strategies.} \open\ Positioned in Section II; no experimental comparison.
+\cm{5}{Clinical interpretation.} \done\ Cohort selection, eligibility screening and evidence retrieval are discussed.
+\cm{6}{Noise, number of predicates, record size, backend compilation.} \partly\ Depth-dependent noise sensitivity is added; scaling in $K$ is covered by the existing benchmark ($K=1..5$); backend-specific compilation is future work.
+
+\newpage
+\section*{Additional comments (second round)}
+Items 4 and 5 of the numbered comment list were not present in the file we received, so they are not addressed here; please resend them if they exist. Section numbers refer to the revised manuscript.
+
+\cm{1}{Can we add a run of CARE-Fuse-95 with the independence estimate?} \partly\ Added as a supplementary run in Section IV-C (Table 9, script \texttt{fuse95\_independence\_run.py}). With the independence estimate, the 95\% constraint holds in 57.5\% of 240 cells (22.5\% for $K\ge3$), mean ideal success falls from 0.92 to 0.70 and the mean cost ratio rises from 0.85 to 1.13. The run uses a public CSV copy of the Cleveland data that differs from the authors' file (true $M$ differs by one on three of eight queries), ideal clean success and no noise; it should be repeated on the original files with the same script.
+\cm{2}{Figs.~4--7 and Algorithm 1 are not cited.} \done\ Cited in Sections III-D (Algorithm 1) and IV-B (Figs.~4, 5, 6) and IV-D (Fig.~7).
+\cm{3}{Fig.~1 arrow design, hyphenation, shading.} \done\ Redrawn with straight orthogonal arrows that do not touch labels, no hyphenation inside boxes, and no shaded fills.
+\cm{6}{Affiliation repeated three times.} \done\ Merged into one affiliation with all e-mail addresses.
+\cm{7}{``SRM University AP'' versus ``SRM University-AP''.} \done\ ``SRM University-AP'' is used everywhere. (This form was chosen by us; please change it if the official form differs.)
+\cm{8}{Index Terms.} \done\ Comma-separated and in alphabetical order.
+\cm{9}{``keeps success within 95\%''.} \done\ Replaced by ``retains at least 95\% of the baseline success'' in the abstract and the Discussion; the Conclusion now uses the same wording.
+\cm{10}{Abstract: 16 queries versus 10 multi-predicate queries.} \done\ The abstract now says ``10 multi-predicate benchmark queries''.
+\cm{11}{``followed'' and reference [8].} \done\ The sentence is rewritten without chronology; [8] (Biamonte et al.) is cited only as quantum machine learning work.
+\cm{12}{$k_{\mathrm{std}}$ versus $k_{\mathrm{asym}}$.} \done\ $k_{\mathrm{std}}$ is used in Eq.~(2), the text and Fig.~1; the figure in Section IV-A labels the earlier rule as the ``first-version rule''.
+\cm{13}{``with $\alpha=10$ the weight''.} \done\ Now ``where $\alpha=10$ is the weight of a two-qubit gate''.
+\cm{14}{Fuse ordering inconsistent between text, Table 3 and Algorithm 1.} \done\ CARE-oracle-M and CARE-adaptive use the CARE-score order; CARE-Fuse and CARE-Fuse-95 use the greedy expected-prefix-cost order (this is what the code does). Text, Table 3 and Algorithm 1 now agree.
+\cm{15}{``Evaluation Standards''.} \done\ Renamed ``Evaluation Metrics''.
+\cm{16}{Duplicated ``shots''.} \done\ Reworded.
+\cm{17}{Table 8 column.} \done\ Renamed ``median $\Delta$ RAQC''; the caption states that it is the median of paired differences, not the difference of the medians in Table 7.
+\cm{18}{Fig.~7 caption.} \done\ The caption now describes heuristic and transpiled bars.
+\cm{19}{References in order.} \done\ Numbered in order of first citation. One entry that was never cited (Qiskit) was removed.
+\end{document}

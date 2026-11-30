@@ -228,7 +228,10 @@ CARE-QSearch/
 │   ├── run_experiments.py  ← pipeline and command-line modes
 │   ├── pandas_compat.py    ← pandas settings
 │   └── utils.py            ← file and logging helpers
-└── output/                 ← results from the published run
+├── analysis/
+│   └── fuse95_independence_run.py ← Fuse-95 planned with the independence estimate
+├── output/                 ← results from the published run
+└── IEEE ACCESS PAPER/      ← LaTeX source of the paper (build with pdflatex access_revised.tex)
 ```
 
 ---

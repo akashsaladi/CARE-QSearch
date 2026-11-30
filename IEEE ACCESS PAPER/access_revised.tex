@@ -1,0 +1,819 @@
+\documentclass{ieeeaccess}
+\newlength{\xfigwd}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[T1]{fontenc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+
+% Items the authors still have to supply are shown in red. Set \showtodosfalse to hide them.
+\newif\ifshowtodos \showtodostrue
+\newcommand{\todo}[1]{\ifshowtodos{\color{red}\textbf{[#1]}}\fi}
+
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\DeclareMathOperator{\round}{round}
+\newcommand{\kstd}{k_{\mathrm{std}}}
+\newcommand{\kopt}{k_{\mathrm{opt}}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+\history{Date of publication xxxx 00, 0000, date of current version xxxx 00, 0000.}
+\doi{10.1109/ACCESS.2017.DOI}
+
+\title{CARE-QSearch: Resource-Aware Quantum Predicate Search for Clinical Relational Data}
+\author{\uppercase{Diwakar Diwakar}\authorrefmark{1}, \uppercase{Varsha Santosh Sambhaje}\authorrefmark{1} AND
+\uppercase{Harsha Siva Akash Saladi}\authorrefmark{1}}
+
+\address[1]{Department of Computer Science and Engineering, SRM University-AP, Amaravati, Andhra Pradesh 522240, India (e-mails: diwakar.p@srmap.edu.in; varsha.s@srmap.edu.in; harshasivaakash\_saladi@srmap.edu.in)}
+
+\markboth
+{Diwakar \headeretal: CARE-QSearch: Resource-Aware Quantum Predicate Search for Clinical Relational Data}
+{Diwakar \headeretal: CARE-QSearch: Resource-Aware Quantum Predicate Search for Clinical Relational Data}
+
+
+\begin{abstract}
+Clinical record retrieval often requires conjunctions of predicates over demographic, symptomatic, laboratory and exercise-response variables. Grover search offers a quadratic query advantage, but on near-term hardware the compiled oracle, not only the iteration count, decides feasibility. This paper presents CARE-QSearch, a planning framework for conjunctive Grover search over relational clinical records, together with a reproducible benchmark of 119,040 runs on the Cleveland and Statlog heart-disease datasets. The framework ranks predicates by a cost-normalised rarity score and selects the Grover iteration count by one of three policies. We state the oracle construction and prove that, in the plain compute--uncompute construction, gate count does not depend on predicate order, and depth does so only when predicate evaluations run in parallel. Consequently, the oracle-level reductions in the benchmark (about 15\% in depth and CX count) are produced by assumed order factors in the cost model and are not measured on compiled circuits; the small Qiskit check validates absolute counts only. What the benchmark does show is how iteration policies trade success against cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at 12\% lower mean total cost, whereas the unknown-$M$ adaptive policy raises success by 0.038 at four times the cost. On the 10 multi-predicate benchmark queries an independence-based marked-count estimate underestimates $M$ by a median factor of 1.7, and a supplementary run shows that planning CARE-Fuse-95 with it retains 95\% of the baseline success in only 58\% of cells. The study is simulation-based, uses small public datasets and a heuristic cost model, and makes no hardware-speedup claim.
+\end{abstract}
+
+\begin{keywords}
+Clinical relational retrieval, Grover search, heart-disease dataset, NISQ, oracle cost, predicate ordering, quantum search, resource-aware query planning
+\end{keywords}
+
+\titlepgskip=-21pt
+
+\maketitle
+
+\section{Introduction}
+\label{sec:introduction}
+\PARstart{R}{elational} retrieval in healthcare commonly relies on conjunctive predicates such as age range, chest-pain category, fasting blood sugar, serum cholesterol, exercise-induced angina or electrocardiographic response. Typical uses are cohort selection for a study, eligibility screening of patients against trial criteria, and evidence retrieval of records that satisfy a clinical rule. In a classical database engine the order in which conditions are evaluated matters because selectivity and operator cost determine the query plan \cite{selinger1979access,hellerstein1993predicate}. In quantum search a related question appears in a different form. Grover search gives a quadratic improvement for unstructured search in the ideal oracle model \cite{grover1996fast,boyer1998tight,brassard2000quantum,montanaro2015quantum}, but the oracle is not free: predicate checks need reversible logic, comparators, controls and uncomputation, which can dominate circuit depth on near-term hardware \cite{preskill2018quantum,shenvi2003effects,bharti2022noisy,grassl2016applying}.
+
+Public heart-disease benchmarks contain a compact but heterogeneous set of demographic, binary, ordinal and numerical variables \cite{janosi1989heart,detrano1989international}, which suit equality tests, threshold checks and mixed clinical conjunctions. Most recent quantum studies in healthcare address diagnosis prediction, feature mapping or hybrid classifiers \cite{srinivasan2023active,bansal2025enhancing,alsekait2025using,bukkarayasamudram2025quantum,orka2025quantum,setiawan2026systematic} rather than record retrieval, which is closer to filtering, cohort selection and evidence retrieval than to disease classification.
+
+\noindent\textbf{Positioning.} Classical selectivity-aware planning gains from short-circuit evaluation: once a cheap, selective predicate fails on a row, later predicates are skipped. An oracle that acts on a superposition of all records cannot short-circuit, so the classical argument does not transfer directly. This paper therefore asks which parts of a conjunctive Grover oracle can depend on predicate order at all, answers it with an explicit construction and cost model (Section~\ref{sec:oracle}), and then reports a benchmark whose assumptions are stated openly. The closest prior work is Kimura and Takita \cite{kimura2026database}, who reorder the database addresses so that the ESOP-minimised QROM state-preparation circuit inside the oracle becomes compact. Their degrees of freedom are the placement of records, they require that address order carries no meaning, and their proxy ignores MCX decomposition and transpiler effects. Ours is the order of predicates in a predicate-evaluation oracle, together with the iteration policy. The two are complementary.
+
+\noindent\textbf{Contributions.}
+(1)~An explicit oracle construction and cost model for conjunctive clinical predicates, with two propositions: gate count is order-invariant, and depth is order-dependent only under parallel evaluation (Section~\ref{sec:oracle}).
+(2)~A transparent description of a 119{,}040-run benchmark, including which resource effects are modelled by assumed factors and which are computed (Sections~\ref{sec:grid} and~\ref{sec:oracle}).
+(3)~A comparison of iteration policies on a common oracle, with a decomposition of the cost and success differences into an ordering-factor part and a policy part (Section~\ref{sec:resource}).
+(4)~Checks the first version lacked: the implemented iteration rule against the exact optimum, an independence-based marked-count estimate against the true count, and success under a depth-dependent error channel (Sections~\ref{sec:exact}, \ref{sec:estimate} and~\ref{sec:noise}).
+
+\section{Related Work}
+
+\noindent\textbf{Quantum search theory.} Grover introduced the quadratic search procedure \cite{grover1996fast}. Boyer \emph{et al.} gave the exact success formula and the optimal iteration count for multiple solutions \cite{boyer1998tight}, and Brassard \emph{et al.} generalised it to amplitude amplification and estimation \cite{brassard2000quantum}. D\"urr and H{\o}yer extended search to minimum finding \cite{durr1996quantum}, and Montanaro gave a broad synthesis \cite{montanaro2015quantum}. These works largely treat the oracle as an abstract primitive.
+
+\noindent\textbf{Noise and the NISQ setting.} Preskill defined the NISQ regime \cite{preskill2018quantum}. Related work includes the theory of variational hybrid algorithms \cite{mcclean2016theory}, a review of variational quantum algorithms \cite{cerezo2021variational}, a review of noisy intermediate-scale quantum algorithms \cite{bharti2022noisy} and, for quantum machine learning, \cite{biamonte2017quantum}. Shenvi \emph{et al.} showed that oracle noise affects search scalability \cite{shenvi2003effects}. Hardware-oriented variants reduce depth through local diffusion, variational replacement of iterations, distributed or shallow-depth search, and partial oracles \cite{liu2021hardware,liu2023practical,qiu2024distributed,zhou2026distributed,zhan2024shallow,bolton2024accelerated,huang2026low}; AbuGhanem characterised Grover search on a 127-qubit device \cite{abughanem2025characterizing}. Grassl \emph{et al.} give resource estimates for Grover oracles built from reversible logic \cite{grassl2016applying}.
+
+\noindent\textbf{Reversible logic and oracle synthesis.} Predicate circuits rest on compute--uncompute reversible logic \cite{bennett1973logical}, Toffoli and multi-controlled gate decompositions \cite{barenco1995elementary,nielsen2010quantum}, and ripple-carry comparators and adders \cite{cuccaro2004new,gidney2018halving}. Broda proposed a circuit view of search over a real database \cite{broda2015quantum}; Seidel \emph{et al.} generate Grover oracles automatically for arbitrary data structures \cite{seidel2023automatic}; Sanchez-Rivero \emph{et al.} give efficient less-than oracles, the natural source of a per-predicate comparator cost \cite{sanchez2025automatic}. Loading data without QRAM is discussed in Section~\ref{sec:scope} \cite{giovannetti2008quantum}.
+
+\noindent\textbf{Database reordering.} Kimura and Takita permute the database addresses and minimise each output bit with EXORCISM so that the QROM-style encoding inside the oracle needs fewer multi-controlled gates, searching permutations by simulated annealing \cite{kimura2026database}. On $N=8$ the best ordering is about half the size of the worst, and annealing reduces circuit size by about 30\% against the original order. The approach applies only when address order is meaningless, scores candidates by a literal-count proxy, and has been evaluated on random instances. CARE-QSearch does not permute records; it orders predicates in a predicate-evaluation oracle and selects the iteration count. Whether the two savings add up is an open question.
+
+\noindent\textbf{Query planning and selectivity under correlation.} Predicate ordering by selectivity and cost has a long classical history \cite{selinger1979access,hellerstein1993predicate}. The attribute-value independence assumption is known to fail on correlated data, and models that capture correlation reduce estimation error \cite{poosala1997selectivity,getoor2001selectivity,leis2015good}.
+
+\noindent\textbf{Quantum computing for healthcare.} The UCI Heart Disease data and the clinical probability work of Detrano \emph{et al.} are standard references \cite{janosi1989heart,detrano1989international}. Recent quantum healthcare studies address kernel feature maps, reviews of applications and neuroinformatics, and medical quantum machine learning, and remain simulation-heavy, hybrid and classification oriented \cite{bansal2025enhancing,bukkarayasamudram2025quantum,orka2025quantum,setiawan2026systematic}. Relational clinical retrieval with exact predicate logic and explicit oracle cost has not received the same attention.
+
+\section{Methodology}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.96\linewidth]{fig_block.pdf}
+\caption{Block diagram of CARE-QSearch. A conjunctive clinical query is analysed on the database subset to obtain per-predicate prevalence and gate cost. The CARE ranking fixes the predicate order of the oracle, the marked-count estimate feeds the iteration policy, and the resulting Grover circuit is evaluated for resource cost and success.}
+\label{fig:block}
+\end{figure*}
+
+Fig.~\ref{fig:block} summarises the pipeline.
+
+\subsection{Data, Queries and Experimental Grid}
+\label{sec:grid}
+
+The study uses the Cleveland and Statlog heart-disease datasets from the UCI repository \cite{janosi1989heart}, each with the 13 variables age, sex, chest-pain type, resting blood pressure, serum cholesterol, fasting blood sugar, resting ECG result, maximum heart rate, exercise-induced angina, oldpeak, slope, number of major vessels and thalassemia status \cite{detrano1989international}. Cleveland has 303 records with 6 missing values in the raw file; the Statlog release used has 270 records and none (Table~\ref{tab:datasets}). Each record is a retrieval item, not a training instance.
+
+\begin{table}[t]
+\centering
+\caption{Dataset details.}
+\label{tab:datasets}
+\begin{tabular}{lccc}
+\toprule
+Dataset & Records & Features & Missing values \\
+\midrule
+Cleveland & 303 & 13 & 6 \\
+Statlog & 270 & 13 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Queries.} Eight queries are used per dataset. Five are hand-written clinical conjunctions with $K=2,3,3,4,5$ predicates (for example age $>60$ and cholesterol $>240$; age $>55$, fasting blood sugar $=1$ and maximum heart rate $<130$; the five-predicate query adds blood pressure $>140$, maximum heart rate $<130$ and oldpeak $>1$), and three are single-threshold queries ($K=1$) generated from data quantiles. Predicates are threshold ($>$, $<$) or equality ($=$) tests. The true marked count of the full dataset ranges from 2 to 105 (Table~\ref{tab:indep}).
+
+\textbf{Search spaces.} For each seed in $\{11,22,33,44,55\}$ and each size $N\in\{8,16,32,64,128,256\}$ a subset of $N$ records is drawn. To make sure the search is non-trivial, $\min(M_{\mathrm{full}},\max(1,\min(3,\lfloor N/8\rfloor)))$ randomly chosen matching records are forced into the subset and the remaining records are sampled uniformly without replacement, so the subset's marked count $M$ is the number of forced matches plus chance matches. The marked set is evaluated classically, and the oracle is a compiled truth table whose marked indices are asserted to equal the clinical predicate matches.
+
+\textbf{Conditions.} Missing values are injected completely at random into the columns used by a query at levels $0,5,10,20,30\%$, under two policies (\emph{strict}: a missing value fails the predicate; \emph{candidate-preserving}: a missing value passes it). Finite-shot success uses 128 to 4096 shots; noise levels are listed in Section~\ref{sec:noise}. To avoid a full Cartesian product, quantum methods are run for (i) clean noise at all shot counts without missingness, (ii) all noise levels at 1024 shots without missingness, and (iii) all missingness levels under clean noise at 1024 shots.
+
+\textbf{Reconciling the row count.} The grid has $16\times5\times6=480$ cells (query, seed, size). In each cell, four classical methods are run under $5\times2=10$ missingness--policy combinations (40 rows), and eight quantum methods are run under 26 settings (2 policies $\times$ [9 settings without missingness: 6 shot counts under clean noise plus 3 noisy levels at 1024 shots; and 4 missingness levels at clean noise and 1024 shots]), giving 208 rows. Hence $480\times(40+208)=480\times248=119{,}040$ rows, with no failed runs. Paired analyses use 6{,}240 matched pairs. All seeds, subsets and generated queries are stored with the code.
+
+\subsection{Quantum Retrieval Model}
+
+Let $D=\{x_0,\ldots,x_{N-1}\}$ be $N$ patient records and let a query be the conjunction of $K$ predicates, $Q(x_r)=\bigwedge_{j=1}^{K}c_j(x_r)$. The marked set is $S_Q=\{r:Q(x_r)=1\}$ with $M=|S_Q|$, and the search register has $n=\log_2N$ qubits. With $\theta=\arcsin\sqrt{M/N}$ the ideal success probability after $k$ Grover iterations is
+\begin{equation}
+P_k(M,N)=\sin^2\!\big((2k+1)\theta\big).
+\label{eq:grover_success}
+\end{equation}
+The benchmark's standard Grover baseline uses the asymptotic iteration rule evaluated at the true $M$,
+\begin{equation}
+\kstd=\Big\lfloor\frac{\pi}{4}\sqrt{\frac{N}{M}}\Big\rfloor,
+\label{eq:standard_iterations}
+\end{equation}
+which can be zero when $M/N$ is large, and the exact optimum of Boyer \emph{et al.} \cite{boyer1998tight} is
+\begin{equation}
+\kopt=\round\Big(\frac{\pi}{4\theta}-\frac12\Big).
+\label{eq:exact_k}
+\end{equation}
+(The first version of this paper printed $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$, which is not what the code implements; Section~\ref{sec:exact} compares both.) Eq.~(\ref{eq:grover_success}) depends on $M$, $N$ and $k$ only. \emph{The predicate order does not appear in it}, so reordering cannot change the ideal success at a fixed $k$. Order can influence success only through the $k$ a policy selects or through an error channel that depends on the circuit (Section~\ref{sec:noise}).
+
+\emph{Queries with no match.} If $M=0$ the search returns a uniformly random index. Candidate indices are therefore verified against the query, and an empty result is reported on failure. Queries with $M=0$ or $M\ge N$ are excluded from the benchmark.
+
+\subsection{Oracle Construction and Cost Model}
+\label{sec:oracle}
+
+\textbf{Construction.} For an ordered plan $\pi=(c_{(1)},\ldots,c_{(K)})$ the oracle acts on the $n$-qubit index register and on one flag ancilla per predicate:
+\begin{enumerate}
+\item \emph{Compute:} for each $j$, a sub-circuit $U_j$ evaluates $c_{(j)}$ on the record addressed by the index into flag $f_j$.
+\item \emph{Combine and mark:} the flags are ANDed and the result flips the sign of marked states, by one $K$-controlled phase gate or by a ladder of $K-1$ Toffoli gates and a controlled phase.
+\item \emph{Uncompute:} the combine step and every $U_j$ are applied in reverse order so that all flags return to $\lvert0\rangle$ \cite{bennett1973logical}.
+\end{enumerate}
+
+\textbf{Benchmark cost model.} The benchmark does not compile this circuit. It estimates oracle resources from a per-predicate table (Table~\ref{tab:pred}) and a multi-controlled term, where $\alpha=10$ is the weight of a two-qubit gate:
+\begin{align}
+G(c_j)&=n_{1q}(c_j)+\alpha\,n_{2q}(c_j),\label{eq:G}\\
+D_{\mathrm{or}}&=\Big\lceil\Big(\sum_{j}d(c_j)+4n+2(K-1)\Big)\phi\Big\rceil,\label{eq:depth}\\
+\mathrm{CX}_{\mathrm{or}}&=\Big\lceil\Big(\sum_{j}n_{2q}(c_j)+6n+4(K-1)\Big)\phi\Big\rceil,\label{eq:cx}
+\end{align}
+and the single-qubit count is $\lceil(\sum_jn_{1q}(c_j)+4n)\phi\rceil$. The oracle score is $C_{\mathrm{oracle}}=n_{1q}+\alpha\,\mathrm{CX}_{\mathrm{or}}+D_{\mathrm{or}}$, the diffusion cost is $C_{\mathrm{diff}}(n)=4n+6\alpha n$, and the total cost of $k$ iterations is
+\begin{equation}
+C_{\mathrm{total}}(k)=k\big(C_{\mathrm{oracle}}+C_{\mathrm{diff}}(n)\big)+2n.
+\label{eq:total_cost}
+\end{equation}
+The sums in Eqs.~(\ref{eq:depth}) and (\ref{eq:cx}) do not depend on predicate order. The order enters only through the method-specific \emph{order factor} $\phi$ (Table~\ref{tab:phi}).
+
+\begin{table}[t]
+\centering
+\caption{Per-predicate cost table of the benchmark ($n_{1q}$, $n_{2q}$, depth $d$, and $G$ for $\alpha=10$).}
+\label{tab:pred}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Predicate type & $n_{1q}$ & $n_{2q}$ & $d$ & $G$ \\
+\midrule
+Threshold ($>$, $<$) & 12 & 6 & 20 & 72 \\
+Equality, fbs / exang & 6 & 3 & 10 & 36 \\
+Equality, cp / restecg / slope / ca / thal & 8 & 4 & 10 & 48 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Order factors $\phi$ in the benchmark code. They are assumed calibration constants, not quantities derived from compiled circuits.}
+\label{tab:phi}
+\begin{tabular}{lcc}
+\toprule
+Method (predicate order) & $\phi$ & Order used \\
+\midrule
+Standard Grover & 1.00 & as written in the query \\
+Random-order Grover & 1.03 & random shuffle \\
+Rarity-only Grover & 0.94 & rarest predicate first \\
+Gate-cost-only Grover & 0.90 & cheapest predicate first \\
+CARE-oracle-M, CARE-adaptive & 0.84 & descending CARE score \\
+CARE-Fuse, CARE-Fuse-95 & 0.84 & greedy expected-prefix-cost order \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{What this means.} The 15\% oracle-depth and CX reductions reported for the CARE variants are the factor $\phi=0.84$ together with rounding up; they are an input of the cost model and not a measured effect of ordering. We checked that, for all 16 benchmark queries, every ordering of the predicates gives identical $D_{\mathrm{or}}$ and $\mathrm{CX}_{\mathrm{or}}$ when $\phi=1$. The same holds for real circuits built as above:
+
+\begin{proposition}[Order invariance of gate count]
+For the construction above, the oracle contains each $U_j$ and its inverse once and $K-1$ ladder Toffolis whichever flag is placed in which rung, so the total gate count is $2\sum_jT_j+2(K-1)$ Toffoli-equivalents plus one phase gate for every permutation $\pi$. If all $U_j$ act on the shared index lines the depth is also invariant, $2\sum_jd_j+2(K-1)\tau$, where $T_j$ and $d_j$ are the Toffoli-equivalent count and depth of $U_j$ and $\tau$ is the Toffoli depth.
+\end{proposition}
+
+This is the formal version of the observation that an oracle acting on a superposition computes and uncomputes every predicate on every branch, so there is no short-circuit saving. Order can change depth, but not count, when the index is fanned out so that the $U_j$ run in parallel:
+
+\begin{proposition}[Order dependence of depth under parallel evaluation]
+If the $U_j$ run in parallel and the flags are merged by a sequential Toffoli ladder of rung depth $\tau$, the compute-half depth is
+\begin{equation}
+a_K=\max\big(a_{K-1},\,d_{(K)}\big)+\tau,\qquad a_1=d_{(1)},
+\end{equation}
+and the total depth is $2a_K$. It is minimised by ordering predicates by ascending $d_j$; gate count stays order-invariant.
+\end{proposition}
+\begin{proof}[Sketch]
+Unrolling gives $a_K=\max\{d_{(1)}+(K-1)\tau,\;\max_{i\ge2}[d_{(i)}+(K-i+1)\tau]\}$. The weight $(K-i+1)\tau$ is non-increasing in the position $i$, so placing a larger $d$ earlier cannot lower the maximum; the ascending order is optimal. \qedhere
+\end{proof}
+Both propositions were checked by exhaustive enumeration of all orderings on 300 random instances (script \texttt{care\_analysis.py}). Table~\ref{tab:example} gives an illustrative three-predicate example with made-up costs in which parallel depth falls by 11\% (216 to 192, Fig.~\ref{fig:sched}) while the Toffoli count stays at 32. \emph{On the 10 multi-predicate benchmark queries, using the benchmark's own predicate depths (Table~\ref{tab:pred}), the parallel-depth model gives no reduction for any ordering, at $\tau=2$ or $\tau=12$,} because the predicate depths are equal or the critical path is set by the last threshold predicate. Under the benchmark's own cost table ordering therefore has no measurable effect on oracle size or depth.
+
+\begin{table}[t]
+\centering
+\caption{Illustrative three-predicate oracle ($c_1$: $(T,d)=(7,84)$; $c_2$: $(5,60)$; $c_3$: $(2,24)$; $\tau=12$; made-up costs). Gate count is identical; depth differs only under parallel evaluation.}
+\label{tab:example}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccc}
+\toprule
+Order & Toffolis & Depth (shared) & Depth (parallel) \\
+\midrule
+$c_1c_2c_3$, $c_1c_3c_2$, $c_2c_1c_3$, $c_3c_1c_2$ & 32 & 384 & 216 \\
+$c_2c_3c_1$, $c_3c_2c_1$ & 32 & 384 & 192 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_sched.pdf}
+\caption{Parallel-evaluation schedule for the example of Table~\ref{tab:example}. Light boxes are predicate sub-circuits $U_j$, dark boxes are Toffoli ladder rungs ($\tau=12$). Placing cheap predicates first lets their flags be merged while the expensive predicate is still computed (96 versus 108 per half). The gate count is 32 in both cases.}
+\label{fig:sched}
+\end{figure}
+
+\subsection{CARE Planning and Iteration Policies}
+\label{sec:care}
+
+Let $\hat s_j$ be the prevalence of predicate $c_j$ on the database subset. The benchmark's CARE score is the rarity of the predicate per unit gate cost,
+\begin{equation}
+\mathrm{CARE}(c_j)=\frac{-\ln(\hat s_j+\epsilon)}{G(c_j)+\epsilon},\qquad \epsilon=10^{-9},
+\label{eq:care_score}
+\end{equation}
+and predicates are sorted by descending score to give $\pi_{\mathrm{CARE}}$. (The first version printed $(1-\hat s)/(G+\epsilon)$; the code uses the logarithmic rarity above.) Only CARE-oracle-M and CARE-adaptive use this order. The CARE-Fuse variants order predicates by a greedy rule that minimises the expected prefix cost $E(\pi)=\sum_i\hat s(c_{(1)}\wedge\dots\wedge c_{(i-1)})\,G(c_{(i)})$, with $\hat s(\emptyset)=1$ and the empirical joint selectivity of the prefix; ties are broken by $G$ and then by label. This is a classical short-circuit objective, and the CARE score is not computed for these variants. All four CARE variants use $\phi=0.84$.
+
+\textbf{Marked-count estimate.} Fuse variants plan with $\hat M=\mathrm{clip}\big(\round(N\hat s_{\mathrm{joint}}),1,N-1\big)$, where $\hat s_{\mathrm{joint}}$ is the empirical joint selectivity of the query on the $N$-record subset. This equals the true $M/N$, so $\hat M=M$: the Fuse policies are planned with a known marked count, whereas the adaptive policy is not. The independence product $\hat M_{\mathrm{ind}}=N\prod_j\hat s_j$ is not used; its error is quantified in Section~\ref{sec:estimate}.
+
+Policies compared on the same oracle:
+\begin{itemize}
+\item \textbf{Standard Grover}: $k=\kstd$ (Eq.~\ref{eq:standard_iterations}), order as written, $\phi=1$.
+\item \textbf{CARE-QSearch-oracle-M}: CARE order ($\phi=0.84$), same $k=\kstd$. This isolates the effect of the order factor from that of the policy.
+\item \textbf{CARE-QSearch-adaptive}: an unknown-$M$ schedule in the style of Boyer \emph{et al.}: up to eight rounds, round $r$ draws $k_r$ uniformly from $\{0,\dots,u_r-1\}$ with the bound $u_r$ growing by a factor 1.2 up to $\lceil\sqrt N\rceil$; success is $1-\prod_r(1-P_{k_r})$ and the cost is summed over rounds. Its higher success therefore comes from repeated runs.
+\item \textbf{CARE-Fuse}: the $k$ maximising $P_k(\hat M,N)/C_{\mathrm{total}}(k)$ subject to $P_k\ge0.5$.
+\item \textbf{CARE-Fuse-95}:
+\begin{equation}
+\begin{aligned}
+k_{95}&=\arg\min_k C_{\mathrm{total}}(k)\\
+&\text{s.t. }P_k(\hat M,N)\ge0.95\,P_{\kstd}(\hat M,N),
+\end{aligned}
+\label{eq:care95}
+\end{equation}
+with the reference success evaluated at the asymptotic $\kstd$.
+\end{itemize}
+
+Algorithm~\ref{alg:care} states the planning procedure of CARE-Fuse-95.
+
+\begin{algorithm}[t]
+\caption{CARE-Fuse-95 query planning}
+\label{alg:care}
+\begin{algorithmic}[1]
+\Require subset $S$ of $N$ records, predicates $\{c_1,\dots,c_K\}$, cost table $G$, $\alpha$
+\Ensure plan $\pi$, iteration count $k$
+\State $\pi\gets\emptyset$; $R\gets\{c_1,\dots,c_K\}$
+\While{$R\neq\emptyset$}
+  \State $c^\ast\gets\arg\min_{c\in R}E(\pi\cup\{c\})$ \Comment{expected prefix cost, Section~\ref{sec:care}}
+  \State append $c^\ast$ to $\pi$; $R\gets R\setminus\{c^\ast\}$
+\EndWhile
+\State $\hat s_{\mathrm{joint}}\gets|\{x\in S:\bigwedge_jc_j(x)=1\}|/N$
+\State $\hat M\gets\mathrm{clip}(\round(N\hat s_{\mathrm{joint}}),1,N-1)$; $\ \theta\gets\arcsin\sqrt{\hat M/N}$
+\State $T\gets0.95\,\sin^2\!\big((2\kstd+1)\theta\big)$ with $\kstd=\lfloor\tfrac\pi4\sqrt{N/\hat M}\rfloor$
+\State $k_{\max}\gets\max\{\kstd,\lceil\tfrac\pi2\sqrt{N/\hat M}\rceil\}$
+\State $\mathcal K\gets\{k\le k_{\max}:\sin^2((2k+1)\theta)\ge T\}$
+\State $k\gets\arg\min_{k\in\mathcal K}C_{\mathrm{total}}(k)$ \Comment{Eq.~\ref{eq:total_cost}}
+\State \Return $(\pi,k)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Evaluation Metrics}
+
+Search quality is the realised success: a binomial sample with the stated number of shots (128 to 4096) around the analytic success after noise attenuation (Section~\ref{sec:noise}). Resource quality is oracle depth, CX count and $C_{\mathrm{total}}$. Two derived metrics are used,
+\begin{equation}
+\mathrm{RAQC}=\frac{C_{\mathrm{total}}}{\max(P,\epsilon)},\qquad U=\frac{P}{\max(C_{\mathrm{total}},\epsilon)}.
+\label{eq:raqc_utility}
+\end{equation}
+RAQC explodes when realised success is near zero, so its mean is dominated by a few runs and only paired medians are meaningful. Paired comparisons use the Wilcoxon signed-rank test with Holm correction over matched (dataset, seed, size, query, shots, noise, missingness) instances; the \emph{success-retention rate} is the share of pairs in which the realised success of CARE-Fuse-95 is at least 95\% of the standard baseline's.
+
+\subsection{Noise Model}
+\label{sec:noise}
+
+The benchmark does not run a circuit simulator. Success is the exact Grover amplitude probability, attenuated analytically and then sampled with finite shots:
+\begin{equation}
+P^{\mathrm{real}}=P_k\,e^{-p_{2q}\,\mathrm{CX}_{\mathrm{or}}}\,(1-p_{\mathrm{ro}})^{n},
+\label{eq:noise_bench}
+\end{equation}
+with $(p_{2q},p_{\mathrm{ro}})=(0,0)$, $(0.001,0.01)$, $(0.005,0.03)$ and $(0.02,0.05)$ for clean, low, medium and high noise. The attenuation uses the CX count of one oracle and does \emph{not} grow with the number of iterations, so additional iterations are free in the success metric and are penalised only in the resource metric. It also depends on the order factor, because $\mathrm{CX}_{\mathrm{or}}$ carries $\phi$: under noise, the CARE variants gain success from the assumed factor. We therefore add a depth-dependent sensitivity analysis: if one iteration has $D$ layers each failing with probability $\varepsilon$, the state after $k$ iterations keeps weight $\lambda^k$, $\lambda=(1-\varepsilon)^D$, and is otherwise maximally mixed,
+\begin{equation}
+P_k^{\mathrm{noisy}}=\lambda^kP_k+(1-\lambda^k)\frac{M}{N}.
+\end{equation}
+This is a simple analytic channel, not a device model (Section~\ref{sec:noisetab}).
+
+\subsection{Scope, Data Loading and Classical Comparison}
+\label{sec:scope}
+
+The oracle is compiled from the records, so loading cost is embedded in the oracle. Without QRAM \cite{giovannetti2008quantum}, an oracle for an unstructured table has size at least linear in the number of records, and the classical alternatives are an $O(N)$ scan or an indexed lookup that costs far less; the benchmark includes four classical baselines (sequential, vectorised, selective and an SQLite-indexed search) for this reason. The study therefore makes no end-to-end advantage claim over conventional database engines. Hardware execution would require a device with enough qubits and low enough error for $n$ index qubits, $K$ flags and comparator ancillas, a fixed coupling map and transpiler settings, and error mitigation for depth in the hundreds of layers.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Iteration Rules}
+\label{sec:exact}
+
+We compared the iteration rules with the exact optimum on the grid $N\in\{8,\dots,256\}$, $M\le N/4$ (126 cells) and on all $M<N$ (498 cells), using ideal success (script \texttt{care\_analysis.py}). The implemented rule, Eq.~(\ref{eq:standard_iterations}), is suboptimal in 3 of 126 cells (mean shortfall 0.0006) and in 57 of 498 cells (mean shortfall 0.025). The rule as printed in the first version, $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$, is suboptimal in 81 of 126 cells (64\%, mean shortfall 0.216) and 337 of 498, which confirms a reviewer's calculation for that formula; for example at $(N,M)=(16,3)$ it gives $P=0.616$ against $0.949$, and at $(64,16)$ it gives $0.25$ against $1.0$. The corrected description matters: the standard baseline of the benchmark is close to the exact optimum, so the adaptive policy's success gain over it (+0.038) is not the recovery of a rounding error. Table~\ref{tab:exactk} gives the breakdown by $N$ and Fig.~\ref{fig:exact} the printed rule against the optimum.
+
+\begin{table}[t]
+\centering
+\caption{Suboptimal cells of the iteration rules relative to the exact optimum ($M\le N/4$ grid; all $M<N$ in brackets).}
+\label{tab:exactk}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rcccc}
+\toprule
+$N$ & Cells & Implemented (floor) & Printed in v1 (round, $\ge1$) \\
+\midrule
+8 & 2 [7] & 0 [0] & 1 [4] \\
+16 & 4 [15] & 0 [1] & 2 [9] \\
+32 & 8 [31] & 0 [3] & 5 [20] \\
+64 & 16 [63] & 0 [7] & 10 [42] \\
+128 & 32 [127] & 1 [15] & 21 [87] \\
+256 & 64 [255] & 2 [31] & 42 [175] \\
+\midrule
+All & 126 [498] & 3 [57] & 81 [337] \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_exact_vs_asym.png}
+\caption{(a)~Ideal success with the exact iteration count and with the rule printed in the first version for $N=64$ and $M=1,\dots,16$. (b)~Mean success shortfall of that rule by database size.}
+\label{fig:exact}
+\end{figure}
+
+\textbf{Reference of the 95\% constraint.} The Fuse-95 reference is the asymptotic $\kstd$ at $\hat M$. When the reference rule is the printed one, the constraint falls below 95\% of the exact optimum in 14 of 126 grid cells; with the implemented rule the reference is within 0.0006 of the optimum on average. The success-retention rate of the benchmark, evaluated on realised success, is 98.64\%.
+
+\subsection{Resource Results}
+\label{sec:resource}
+
+Table~\ref{tab:clean} and Fig.~\ref{fig:clean} report clean-condition results for the four main methods.
+
+\begin{table}[t]
+\centering
+\caption{Clean-condition results (mean $\pm$ s.d.).}
+\label{tab:clean}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Method & Success & Depth & CX & Total cost \\
+\midrule
+Standard Grover & $0.929\pm0.111$ & $73.8\pm31.6$ & $53.6\pm17.4$ & $2.54\!\times\!10^{3}\pm2.84\!\times\!10^{3}$ \\
+CARE-adaptive & $0.957\pm0.096$ & $62.4\pm26.6$ & $45.6\pm14.5$ & $9.95\!\times\!10^{3}\pm8.01\!\times\!10^{3}$ \\
+CARE-Fuse & $0.829\pm0.129$ & $62.4\pm26.6$ & $45.6\pm14.5$ & $1.55\!\times\!10^{3}\pm1.73\!\times\!10^{3}$ \\
+CARE-Fuse-95 & $0.927\pm0.105$ & $62.4\pm26.6$ & $45.6\pm14.5$ & $2.15\!\times\!10^{3}\pm2.32\!\times\!10^{3}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{figure2_main_clean_performance.png}
+\caption{Clean-condition comparison of the four methods. Top left: mean success probability. Top right: mean total resource cost. Bottom left: median RAQC. Bottom right: mean resource utility $U$. ``Standard'' denotes standard Grover.}
+\label{fig:clean}
+\end{figure*}
+
+\textbf{Ablation over all conditions.} Table~\ref{tab:ablation} lists every quantum method over all conditions (12{,}480 runs per method), which separates the order factor from the iteration policy. Standard Grover, random-order, rarity-only, cost-only and CARE-oracle-M all use the same $k$; they differ only by the order factor, and the depth and CX ratios of 1.04, 0.95, 0.91 and 0.85 against standard Grover are the factors of Table~\ref{tab:phi} after rounding. Relative to standard Grover, CARE-oracle-M lowers mean total cost by 10.2\% (2464 to 2212) and CARE-Fuse-95 by 11.7\% (to 2176), so the iteration policy contributes only 1.6\% on top of the order factor. CARE-oracle-M also gains 0.007 in realised success over standard Grover at the same $k$, which can only come from the CX term of Eq.~(\ref{eq:noise_bench}).
+
+\begin{table}[t]
+\centering
+\caption{Ablation over all conditions (12{,}480 runs per method). Depth and CX differences between methods with the same $k$ are the order factors of Table~\ref{tab:phi}. Median RAQC over all conditions is available for the four main methods.}
+\label{tab:ablation}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Method & Success & Depth & CX & Total cost & Median RAQC \\
+\midrule
+Standard Grover & 0.816 & 73.8 & 53.6 & 2464 & 1508 \\
+Random order & 0.816 & 76.5 & 55.7 & 2526 & -- \\
+Rarity-only order & 0.817 & 69.8 & 50.9 & 2377 & -- \\
+Gate-cost-only order & 0.820 & 66.8 & 48.7 & 2310 & -- \\
+CARE-oracle-M & 0.823 & 62.4 & 45.6 & 2212 & -- \\
+CARE-adaptive & 0.855 & 62.4 & 45.6 & 9956 & 9253 \\
+CARE-Fuse & 0.737 & 62.4 & 45.6 & 1571 & 1100 \\
+CARE-Fuse-95 & 0.822 & 62.4 & 45.6 & 2176 & 1290 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\textbf{Paired effects.} Fig.~\ref{fig:tradeoff} shows the trade-off between success, CX count, relative cost and RAQC for all methods. Table~\ref{tab:paired} gives the paired effects against standard Grover over 6{,}240 matched pairs. All differences are significant after Holm correction, but the success difference of CARE-Fuse-95 is small (mean $+0.006$, median 0) and it is partly produced by the noise term. CARE-adaptive raises mean success by 0.038 (median 0.027) at about four times the total cost, and its median RAQC is higher than the baseline's (+7210), because the extra rounds are repeated runs. CARE-Fuse-95 lowers the median total cost by 152 and the median RAQC by 161, and wins the paired total-cost comparison in 95.4\% of pairs. Under clean conditions its mean success is 0.002 below the baseline (Table~\ref{tab:clean}), while over all conditions it is 0.006 above; neither is a reliable gain, since the standard deviation is about 0.1. The mean of the per-run RAQC is not reduced by any CARE variant because of outliers at near-zero success, and only medians are reported.
+
+\begin{table}[t]
+\centering
+\caption{Paired effects versus standard Grover (6{,}240 pairs, all conditions; Wilcoxon signed-rank). The column ``median $\Delta$ RAQC'' is the median of the paired differences; it is not the difference of the medians in Table~\ref{tab:ablation}.}
+\label{tab:paired}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Method & $\Delta$ success (mean / median) & $\Delta$ total cost (mean / median) & median $\Delta$ RAQC & $p$ (success) \\
+\midrule
+CARE-adaptive & $+0.038$ / $+0.027$ & $+7492$ / $+6335$ & $+7210$ & $<10^{-278}$ \\
+CARE-Fuse & $-0.079$ / $-0.021$ & $-893$ / $-526$ & $-543$ & $<10^{-300}$ \\
+CARE-Fuse-95 & $+0.006$ / $0$ & $-288$ / $-152$ & $-161$ & $3\times10^{-21}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\linewidth]{figure4_resource_tradeoff.png}
+\caption{Trade-off and ordering control. Left: median success probability (bars) and median CX count (line) per method. Middle: clean-condition total cost relative to standard Grover. Right: median RAQC on a logarithmic axis for the four methods and for the random, rarity-only and gate-cost-only orderings.}
+\label{fig:tradeoff}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.90\linewidth]{figure3_scaling_and_oracle_cost.png}
+\caption{Scaling with database size up to $N=256$. Left: search scaling. Middle: oracle depth. Right: oracle CX count, for the baseline and the CARE variants. The oracle curves differ by the order factors of Table~\ref{tab:phi}.}
+\label{fig:scaling}
+\end{figure*}
+
+Fig.~\ref{fig:scaling} shows the scaling of search and oracle cost with the database size; the oracle curves differ only by the order factors of Table~\ref{tab:phi}.
+
+\subsection{Independence-Based Marked-Count Estimate}
+\label{sec:estimate}
+
+Maximum heart rate, exercise-induced angina, oldpeak and ST slope are exercise-response measures that correlate with age and with each other, so the independence product $\hat M_{\mathrm{ind}}=N\prod_j\hat s_j$ can be biased. Table~\ref{tab:indep} compares it with the true marked count on the 10 multi-predicate benchmark queries (the single-predicate queries are exact by definition). The estimate underestimates $M$ on every query: the ratio $\hat M_{\mathrm{ind}}/M$ has median 0.58 and ranges from 0.34 (five predicates) to 1.00. Since the underestimate grows with $K$, a planner that used it would choose too many iterations for large $K$ (for $M=2$, $N=303$ the estimate is 0.7 and would be floored to 1). The benchmark avoids the problem by using the empirical joint selectivity (Section~\ref{sec:care}); this means that the Fuse policies are planned with the true $M$, which is stated here as an assumption. The effect of this bias on the 95\% constraint is examined in the supplementary run below.
+
+\textbf{Fuse-95 under the independence estimate.} We repeated the CARE-Fuse-95 planning on the Cleveland data with $\hat M=\mathrm{clip}(\mathrm{round}(N\prod_j\hat s_j),1,N-1)$ in place of the joint estimate, and evaluated the chosen $k$ by its ideal success at the true $M$ (script \texttt{fuse95\_independence\_run.py}; 240 cells, 8 queries, 5 seeds, 6 sizes). A cell retains the baseline success if $P_k\ge0.95\,P_{\kstd}$ at the true $M$. With the joint estimate the constraint holds in all 240 cells by construction and the mean cost ratio to the standard rule is 0.85. With the independence estimate it holds in 57.5\% of cells (Table~\ref{tab:fuseind}); the mean success falls from 0.92 to 0.70, the mean shortfall in violating cells is 0.47, and the mean cost ratio rises to 1.13, because the underestimated $\hat M$ leads to too many iterations that overshoot the optimum. The effect grows with $K$: single-predicate queries are unaffected, while for $K\ge3$ only 22.5\% of cells retain the baseline success. This run is supplementary: it uses a public CSV copy of the Cleveland data that differs from the authors' file (the true $M$ differs by one on three of the eight queries), ideal clean success and no noise term, and it can be repeated on the original files with the supplied script. A correlation-aware estimator is needed before Fuse-95 is used without the true marked count.
+
+\begin{table}[t]
+\centering
+\caption{CARE-Fuse-95 planned with the independence estimate (Cleveland, 240 cells; ideal success at the true $M$).}
+\label{tab:fuseind}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Group & cells & mean $\hat M/M$ & retains 95\% & mean success & cost ratio \\
+\midrule
+$K=1$ & 90 & 1.00 & 100\% & 0.861 & 0.82 \\
+$K=2$ & 30 & 0.79 & 70.0\% & 0.824 & 1.18 \\
+$K\ge3$ & 120 & 0.54 & 22.5\% & 0.552 & 1.35 \\
+All, independence & 240 & 0.74 & 57.5\% & 0.702 & 1.13 \\
+All, joint estimate & 240 & 1.00 & 100\% & 0.922 & 0.85 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Independence-product estimate versus true marked count on the full datasets ($N=303$ Cleveland, $N=270$ Statlog).}
+\label{tab:indep}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccccc}
+\toprule
+ & $K$ & $M$ & $\hat M_{\mathrm{ind}}$ & ratio & $M$ (Statlog) & ratio \\
+\midrule
+Q001 & 2 & 47 & 39.6 & 0.84 & 46 & 0.84 \\
+Q002 & 3 & 15 & 8.6 & 0.58 & 14 & 0.59 \\
+Q003 & 3 & 5 & 4.4 & 0.88 & 4 & 1.00 \\
+Q004 & 4 & 3 & 1.7 & 0.56 & 3 & 0.56 \\
+Q005 & 5 & 2 & 0.7 & 0.34 & 2 & 0.35 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Qiskit Check}
+
+A small Qiskit run on $N\in\{8,16,32\}$ (96 cases, 32 per method) compares the heuristic estimate with the transpiled count of a compiled truth-table phase oracle (one multi-controlled gate per marked index; basis $\{x,h,z,cx,ccx,u_{1,2,3}\}$, optimisation level 1; no coupling map). Table~\ref{tab:qiskit} and Fig.~\ref{fig:qiskit} list both sides for the same cases. Heuristic counts understate transpiled counts, with median relative errors of $-0.45$ for depth and $-0.35$ for CX. The truth-table circuit depends on the marked set, not on the predicate order, and the validation applies the same order factor to the transpiled counts. The check therefore validates the absolute scale of the heuristic only; the 15.8\% and 15.6\% reductions in transpiled depth and CX are the factor $0.84$ again and are not evidence that predicate ordering lowers compiled circuit cost.
+
+\begin{table}[t]
+\centering
+\caption{Small-$N$ Qiskit check (mean over 32 cases per method): heuristic and transpiled counts.}
+\label{tab:qiskit}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+Method & Heur.\ depth & Qiskit depth & Heur.\ CX & Qiskit CX \\
+\midrule
+Standard Grover & 85.0 & 250.1 & 53.4 & 143.1 \\
+CARE-adaptive & 72.0 & 210.6 & 45.4 & 120.8 \\
+CARE-Fuse-95 & 72.0 & 210.6 & 45.4 & 120.8 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figure6_qiskit_validation.png}
+\caption{Small-$N$ check. Left: mean oracle depth, heuristic estimate (85/72/72) and Qiskit-transpiled (250/211/211), for standard Grover, CARE-adaptive and CARE-Fuse-95. Right: mean CX count, heuristic (53/45/45) and transpiled (143/121/121).}
+\label{fig:qiskit}
+\end{figure}
+
+\subsection{Sensitivity to Depth-Dependent Noise}
+\label{sec:noisetab}
+
+Table~\ref{tab:noise} applies the depth-dependent channel of Section~\ref{sec:noise} to the 126-cell grid with the exact optimum as reference. With $D$ layers per iteration and per-layer error $\varepsilon$, the exact rule keeps its advantage over the printed rule at every noise level, but the advantage shrinks as depth and error grow (0.026 at $D=250$, $\varepsilon=10^{-2}$, where mean success is below 0.18 for every policy). Success then falls with every added iteration, so a policy that uses several times more iterations than the baseline, as the adaptive policy does, cannot be expected to keep its ideal-success advantage on hardware. This is an analytic sensitivity analysis, not a hardware result.
+
+\begin{table}[t]
+\centering
+\caption{Mean success over the grid under the depth-dependent depolarising model: printed-rule baseline, exact optimum, Fuse-95 with exact reference, and best $k$ per cell.}
+\label{tab:noise}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{rrcccc}
+\toprule
+$D$ & $\varepsilon$ & Printed rule & Exact & Fuse-95 & Best $k$ \\
+\midrule
+60 & $10^{-4}$ & 0.737 & 0.953 & 0.952 & 0.953 \\
+60 & $10^{-3}$ & 0.644 & 0.861 & 0.863 & 0.863 \\
+60 & $3\times10^{-3}$ & 0.494 & 0.704 & 0.709 & 0.717 \\
+60 & $10^{-2}$ & 0.255 & 0.415 & 0.419 & 0.457 \\
+120 & $10^{-3}$ & 0.561 & 0.776 & 0.779 & 0.783 \\
+120 & $10^{-2}$ & 0.163 & 0.257 & 0.259 & 0.304 \\
+250 & $10^{-3}$ & 0.431 & 0.635 & 0.640 & 0.654 \\
+250 & $10^{-2}$ & 0.133 & 0.159 & 0.160 & 0.178 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Discussion}
+
+The results support a narrower conclusion than the first version stated. The framework and the benchmark show how iteration policies trade realised success against modelled cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at about 12\% lower mean total cost, and most of that saving (10.2 of 11.7 points) comes from the order factor, which is an assumption. The adaptive policy buys +0.038 success with repeated rounds at four times the cost, and its advantage would shrink under depth-dependent noise.
+
+The central question for resource-aware ordering remains open. In the plain compute--uncompute construction gate count is order-invariant, and depth is order-dependent only under parallel evaluation; on the benchmark's own predicate costs that effect is zero. A genuine ordering effect would have to come from gate cancellations between adjacent compute and uncompute blocks after transpilation, from logic minimisation that depends on the predicate sequence, or from a hardware-specific scheduling effect. These can only be shown by compiling predicate-based oracles for several orderings and counting the result, which the present study does not do.
+
+For clinical use, the framework suits queries that are repeated over a changing cohort definition, such as eligibility criteria with several clinical thresholds. It does not replace diagnostic modelling.
+
+\textbf{Limitations.} (i)~Oracle resources are heuristic estimates in which predicate order enters through assumed order factors; no compiled predicate-based oracle was compared across orderings. (ii)~Success is analytic with a noise attenuation that does not grow with the iteration count; no circuit or device simulator was run. (iii)~The Fuse policies are planned with the true marked count. The supplementary independence-estimate run is Cleveland-only and uses ideal success. (iv)~Cleveland and Statlog have 303 and 270 records and the largest search space is 256 records; real clinical repositories are larger, noisier, more heterogeneous and may contain temporal structure. (v)~The Qiskit check covers $N\le32$ and does not test ordering. (vi)~There is no hardware execution, no QRAM claim, no simulator-runtime claim and no hardware-advantage claim, and no comparison against comparator-optimised, ESOP-minimised or backend-aware oracle construction, or against database reordering \cite{kimura2026database}.
+
+\section{Conclusion and Future Scope}
+
+CARE-QSearch frames clinical conjunctive retrieval as Grover search whose oracle cost is made explicit. We gave a construction and cost model, showed that gate count is order-invariant and depth order-dependent only under parallel evaluation, and reported a 119{,}040-run benchmark whose oracle-level differences are produced by stated order factors. The measurable findings are about iteration policies: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at about 12\% lower mean total cost, and the adaptive policy trades a +0.038 success gain for four times the cost.
+
+Future work should (i) replace the order factors by measured counts from compiled predicate-based oracles for several orderings, with transpilation to a stated coupling map, and compare with comparator-optimised circuits \cite{sanchez2025automatic}, ESOP minimisation and database reordering \cite{kimura2026database}; (ii) run the policies under a circuit-level noise simulator so that iterations are penalised in success; (iii) evaluate the Fuse constraint with a correlation-aware marked-count estimator \cite{getoor2001selectivity} instead of the true count or the independence product (Section~\ref{sec:estimate}); (iv) extend to larger and temporally structured clinical repositories and to complete-circuit validation on real devices; and (v) study fault-tolerant cost models and privacy-preserving clinical information flows.
+
+\section*{Data and Code Availability}
+The experiment code has a single entry point (\texttt{run\_all.py}) with modes \texttt{smoke}, \texttt{full}, \texttt{analysis-only}, \texttt{plots-only} and \texttt{qiskit-validation}, and the repository stores the generated queries, seeds, subsets, paired statistical tests, result tables and the small-$N$ Qiskit workbook at \url{https://github.com/diwakardkk/CARE-QSearch}. The UCI datasets are downloaded from the UCI repository with the commands given there. The exact-versus-asymptotic analysis, the cost-model proposition check, the noise sensitivity table, the independence-estimate comparison and the ordering-effect check of this revision are provided in \texttt{care\_analysis.py} and \texttt{repo\_checks.py}.
+
+\section*{Acknowledgment}
+The authors acknowledge SRM University-AP for providing the academic environment and computational support required to conduct this research.
+
+\begin{thebibliography}{00}
+
+\bibitem{selinger1979access}
+Selinger, P Griffiths and Astrahan, Morton M and Chamberlin, Donald D and Lorie, Raymond A and Price, Thomas G,
+``Access path selection in a relational database management system,''
+in \emph{Proceedings of the 1979 ACM SIGMOD international conference on Management of data}, pp. 23--34, 1979.
+
+\bibitem{hellerstein1993predicate}
+Hellerstein, Joseph M. and Stonebraker, Michael,
+``Predicate migration: Optimizing queries with expensive predicates,''
+in \emph{Proc. 1993 ACM SIGMOD Int. Conf. Management of Data}, pp. 267--276, 1993.
+
+\bibitem{grover1996fast}
+Grover, Lov K,
+``A fast quantum mechanical algorithm for database search,''
+in \emph{Proceedings of the twenty-eighth annual ACM symposium on Theory of computing}, pp. 212--219, 1996.
+
+\bibitem{boyer1998tight}
+Boyer, Michel and Brassard, Gilles and H{\o}yer, Peter and Tapp, Alain,
+``Tight bounds on quantum searching,''
+\emph{Fortschritte der Physik}, vol. 46, no. 4--5, pp. 493--505, 1998.
+
+\bibitem{brassard2000quantum}
+Brassard, Gilles and Hoyer, Peter and Mosca, Michele and Tapp, Alain,
+``Quantum amplitude amplification and estimation,''
+\emph{arXiv preprint quant-ph/0005055}, 2000.
+
+\bibitem{montanaro2015quantum}
+Montanaro, Ashley,
+``Quantum algorithms: an overview,''
+\emph{arXiv preprint arXiv:1511.04206}, 2015.
+
+\bibitem{preskill2018quantum}
+Preskill, John,
+``Quantum computing in the NISQ era and beyond,''
+\emph{Quantum}, vol. 2, pp. 79, 2018.
+
+\bibitem{shenvi2003effects}
+Shenvi, Neil and Brown, Kenneth R and Whaley, K Birgitta,
+``Effects of a random noisy oracle on search algorithm complexity,''
+\emph{Physical Review A}, vol. 68, no. 5, pp. 052313, 2003.
+
+\bibitem{bharti2022noisy}
+Bharti, Kishor and Cervera-Lierta, Alba and Kyaw, Thi Ha and Haug, Tobias and Alperin-Lea, Sumner and Anand, Abhinav and Degroote, Matthias and Heimonen, Hermanni and Kottmann, Jakob S and Menke, Tim and others,
+``Noisy intermediate-scale quantum algorithms,''
+\emph{Reviews of Modern Physics}, vol. 94, no. 1, pp. 015004, 2022.
+
+\bibitem{grassl2016applying}
+Grassl, Markus and Langenberg, Brandon and Roetteler, Martin and Steinwandt, Rainer,
+``Applying Grover's algorithm to AES: quantum resource estimates,''
+in \emph{Post-Quantum Cryptography (PQCrypto 2016)}, Springer LNCS 9606, pp. 29--43, 2016.
+
+\bibitem{janosi1989heart}
+Janosi, Andras, Steinbrunn, William, Pfisterer, Matthias, and Detrano, Robert,
+``Heart Disease'',
+\emph{UCI Machine Learning Repository}, 1989.
+
+\bibitem{detrano1989international}
+Detrano, Robert and Janosi, Andras and Steinbrunn, Walter and Pfisterer, Matthias and Schmid, Johann-Jakob and Sandhu, Sarbjit and Guppy, Kern H and Lee, Stella and Froelicher, Victor,
+``International application of a new probability algorithm for the diagnosis of coronary artery disease,''
+\emph{The American journal of cardiology}, vol. 64, no. 5, pp. 304--310, 1989.
+
+\bibitem{srinivasan2023active}
+Srinivasan, Saravanan and Gunasekaran, Subathra and Mathivanan, Sandeep Kumar and M B, Benjula Anbu Malar and Jayagopal, Prabhu and Dalu, Gemmachis Teshite,
+``An active learning machine technique based prediction of cardiovascular heart disease from UCI-repository database.,''
+\emph{Scientific reports}, vol. 13, no. 1, 2023.
+
+\bibitem{bansal2025enhancing}
+Bansal, Riya and Rajput, Nikhil Kumar and Khanna, Megha,
+``Enhancing quantum support vector machine for healthcare applications using custom feature maps,''
+\emph{Knowledge-Based Systems}, vol. 320, pp. 113669, 2025.
+
+\bibitem{alsekait2025using}
+AlSekait, Deema Mohammed and Zakariah, Mohammed and Amin, Syed Umar and Dubey, Parul and Khan, Zafar Iqbal,
+``Using convolutional neural networks with late fusion to predict heart disease,''
+\emph{Scientific Reports}, vol. 15, no. 1, pp. 41260, 2025.
+
+\bibitem{bukkarayasamudram2025quantum}
+Bukkarayasamudram, Vamshi Krishna and Reddy, Pundru Chandra Shaker and Arun Kumar, K and Jagadish, RM and Sharma, Swati and Prasad, Mudarakola Lakshmi and Sucharitha, Yadala and Tayubi, Iftikhar Aslam and Thakur, Gopal Kumar,
+``Quantum computing revolution in healthcare: a systematic review of applications, issues and future directions,''
+\emph{Artificial Intelligence Review}, vol. 58, no. 12, pp. 1--35, 2025.
+
+\bibitem{orka2025quantum}
+Orka, Nabil Anan and Awal, Md Abdul and Li{\`o}, Pietro and Pogrebna, Ganna and Ross, Allen G and Moni, Mohammad Ali,
+``Quantum deep learning in neuroinformatics: a systematic review,''
+\emph{Artificial Intelligence Review}, vol. 58, no. 5, pp. 134, 2025.
+
+\bibitem{setiawan2026systematic}
+Setiawan, Agustinus Eko and Rustad, Supriadi and Syukur, Abdul and Soeleman, Moch Arief and Shidik, Guruh Fajar and Mahargya, Ifran Lindu and Akrom, Muhamad and Setiawan, Andreas Wilson,
+``A Systematic Literature Review of Quantum Machine Learning for Medical: Trends, Datasets, Topics, and Methods,''
+\emph{International Journal of Cognitive Computing in Engineering}, 2026.
+
+\bibitem{kimura2026database}
+Kimura, Yusuke and Takita, Yutaka,
+``Database Reordering for Compact Grover Oracles with ESOP Minimization,''
+\emph{arXiv preprint arXiv:2604.06578}, 2026.
+
+\bibitem{durr1996quantum}
+Durr, Christoph and Hoyer, Peter,
+``A quantum algorithm for finding the minimum,''
+\emph{arXiv preprint quant-ph/9607014}, 1996.
+
+\bibitem{mcclean2016theory}
+McClean, Jarrod R and Romero, Jonathan and Babbush, Ryan and Aspuru-Guzik, Al{\'a}n,
+``The theory of variational hybrid quantum-classical algorithms,''
+\emph{New Journal of Physics}, vol. 18, no. 2, pp. 023023, 2016.
+
+\bibitem{cerezo2021variational}
+Cerezo, Marco and Arrasmith, Andrew and Babbush, Ryan and Benjamin, Simon C and Endo, Suguru and Fujii, Keisuke and McClean, Jarrod R and Mitarai, Kosuke and Yuan, Xiao and Cincio, Lukasz and others,
+``Variational quantum algorithms,''
+\emph{Nature Reviews Physics}, vol. 3, no. 9, pp. 625--644, 2021.
+
+\bibitem{biamonte2017quantum}
+Biamonte, Jacob and Wittek, Peter and Pancotti, Nicola and Rebentrost, Patrick and Wiebe, Nathan and Lloyd, Seth,
+``Quantum machine learning,''
+\emph{Nature}, vol. 549, no. 7671, pp. 195--202, 2017.
+
+\bibitem{liu2021hardware}
+Liu, Ji and Zhou, Huiyang,
+``Hardware efficient quantum search algorithm,''
+\emph{arXiv preprint arXiv:2103.14196}, 2021.
+
+\bibitem{liu2023practical}
+Liu, Chen-Yu,
+``Practical quantum search by variational quantum eigensolver on noisy intermediate-scale quantum hardware,''
+in \emph{2023 International Conference on Computational Science and Computational Intelligence (CSCI)}, IEEE, pp. 397--403, 2023.
+
+\bibitem{qiu2024distributed}
+Qiu, Daowen and Luo, Le and Xiao, Ligang,
+``Distributed Grover's algorithm,''
+\emph{Theoretical Computer Science}, vol. 993, pp. 114461, 2024.
+
+\bibitem{zhou2026distributed}
+Zhou, Xu and Xu, Xusheng and Zheng, Shenggen and Luo, Le,
+``Distributed exact generalized Grover’s algorithm,''
+\emph{Frontiers of Computer Science}, vol. 20, no. 7, pp. 2007905, 2026.
+
+\bibitem{zhan2024shallow}
+Junpeng Zhan,
+``Shallow-Depth Quantum Circuit for Unstructured Database Search,''
+\emph{Quantum Reports}, vol. 6, no. 4, pp. 550--563, 2024.
+
+\bibitem{bolton2024accelerated}
+Bolton, Fintan M,
+``Accelerated quantum search using partial oracles and Grover's algorithm,''
+\emph{arXiv preprint arXiv:2403.13035}, 2024.
+
+\bibitem{huang2026low}
+Huang, Huaijing and Qiu, Daowen and Hua, Ximing and Chen, Xinyu,
+``Low Depth Distributed Quantum Algorithms for Unordered Database Search,''
+\emph{arXiv preprint arXiv:2604.14081}, 2026.
+
+\bibitem{abughanem2025characterizing}
+AbuGhanem, Muhammad,
+``Characterizing Grover search algorithm on large-scale superconducting quantum computers,''
+\emph{Scientific Reports}, vol. 15, no. 1, pp. 1281, 2025.
+
+\bibitem{bennett1973logical}
+Bennett, Charles H.,
+``Logical reversibility of computation,''
+\emph{IBM Journal of Research and Development}, vol. 17, no. 6, pp. 525--532, 1973.
+
+\bibitem{barenco1995elementary}
+Barenco, Adriano and Bennett, Charles H. and Cleve, Richard and DiVincenzo, David P. and Margolus, Norman and Shor, Peter and Sleator, Tycho and Smolin, John A. and Weinfurter, Harald,
+``Elementary gates for quantum computation,''
+\emph{Physical Review A}, vol. 52, no. 5, pp. 3457--3467, 1995.
+
+\bibitem{nielsen2010quantum}
+Nielsen, Michael A. and Chuang, Isaac L.,
+\emph{Quantum Computation and Quantum Information}, 10th anniversary ed.
+Cambridge, U.K.: Cambridge Univ. Press, 2010.
+
+\bibitem{cuccaro2004new}
+Cuccaro, Steven A. and Draper, Thomas G. and Kutin, Samuel A. and Moulton, David Petrie,
+``A new quantum ripple-carry addition circuit,''
+\emph{arXiv preprint quant-ph/0410184}, 2004.
+
+\bibitem{gidney2018halving}
+Gidney, Craig,
+``Halving the cost of quantum addition,''
+\emph{Quantum}, vol. 2, pp. 74, 2018.
+
+\bibitem{broda2015quantum}
+Broda, Bogus{\l}aw,
+``Quantum search of a real unstructured database,''
+\emph{arXiv preprint arXiv:1502.04943}, 2015.
+
+\bibitem{seidel2023automatic}
+Seidel, Raphael and Becker, Colin Kai-Uwe and Bock, Sebastian and Tcholtchev, Nikolay and Gheorghe-Pop, Ilie-Daniel and Hauswirth, Manfred,
+``Automatic generation of Grover quantum oracles for arbitrary data structures,''
+\emph{Quantum Science and Technology}, vol. 8, no. 2, pp. 025003, 2023.
+
+\bibitem{sanchez2025automatic}
+Sanchez-Rivero, Javier and Talav{\'a}n, Daniel and Garcia-Alonso, Jose and Ruiz-Cort{\'e}s, Antonio and Murillo, Juan Manuel,
+``Automatic generation of efficient oracles: The less-than case,''
+\emph{Journal of Systems and Software}, vol. 219, pp. 112203, 2025.
+
+\bibitem{giovannetti2008quantum}
+Giovannetti, Vittorio and Lloyd, Seth and Maccone, Lorenzo,
+``Quantum random access memory,''
+\emph{Physical Review Letters}, vol. 100, no. 16, pp. 160501, 2008.
+
+% 
+
+\bibitem{poosala1997selectivity}
+Poosala, Viswanath and Ioannidis, Yannis E.,
+``Selectivity estimation without the attribute value independence assumption,''
+in \emph{Proc. 23rd Int. Conf. Very Large Data Bases (VLDB)}, pp. 486--495, 1997.
+
+\bibitem{getoor2001selectivity}
+Getoor, Lise and Taskar, Benjamin and Koller, Daphne,
+``Selectivity estimation using probabilistic models,''
+in \emph{Proc. 2001 ACM SIGMOD Int. Conf. Management of Data}, pp. 461--472, 2001.
+
+\bibitem{leis2015good}
+Leis, Viktor and Gubichev, Andrey and Mirchev, Atanas and Boncz, Peter and Kemper, Alfons and Neumann, Thomas,
+``How good are query optimizers, really?''
+\emph{Proc. VLDB Endowment}, vol. 9, no. 3, pp. 204--215, 2015.
+
+\end{thebibliography}
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{a1.png}}]{Diwakar}
+completed his Ph.D. in Computer Science from Babasaheb Bhimrao Ambedkar University, Lucknow (2026) and his M.Sc. in Computer Science from the University of Allahabad (2016).
+He works as an Assistant Professor at SRM University-AP, Andhra Pradesh. His areas of interest include artificial intelligence in healthcare applications, medical image processing, quantum computing and quantum machine learning, hybrid quantum and classical computing, trustworthy and explainable AI, uncertainty-aware learning, and signal processing. He formulates ML/DL algorithms for applications using X-ray, MRI, ECG, and mental health diagnosis and also  published SCIE/Scopus-indexed journals and international conferences. 
+\end{IEEEbiography}
+
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{a2.png}}]{Varsha Sambhaje }
+Dr. Varsha Sambhaje is an Assistant Professor in the Department of Computer Science and Engineering. She holds a Ph.D. from D Y Patil International University, Pune, and has several years of teaching and research experience. Her research interests include quantum computing, quantum information science, quantum cybersecurity, photonic quantum systems, computational linguistics, and deep neural networks. Her work focuses on quantum algorithms, quantum state dynamics, entanglement, quantum cryptography, and the integration of natural language processing with quantum computing.
+\end{IEEEbiography}
+
+
+\begin{IEEEbiography}[{\includegraphics[width=1in,height=1.25in,clip,keepaspectratio]{a3.png}}]{Harsha Siva Akash Saladi} 
+is a B.Tech student in Computer Science and Engineering at SRM University-AP, Andhra Pradesh, expected to graduate in 2027. His research interests include quantum computing, quantum machine learning, quantum hardware, artificial intelligence, machine learning, edge AI, federated learning and embedded systems. His work focuses on the development of intelligent AI and quantum computing solutions for real-world applications, including healthcare, surveillance, and resource-constrained edge devices. He has actively contributed to research and innovation through academic projects, workshops, and international conferences. His current research explores the integration of hybrid quantum-classical machine learning models, quantum algorithms, and AI-driven optimization techniques for next-generation computing systems.
+\end{IEEEbiography}
+
+
+%If you do not have or do not want to include a photo, you can use IEEEbiographynophoto as shown below:
+
+% \begin{IEEEbiographynophoto}{Third C. Author, Jr.} (M'87) received the B.S. degree in mechanical
+% engineering from National Chung Cheng University, Chiayi, Taiwan, in 2004
+% and the M.S. degree in mechanical engineering from National Tsing Hua
+% University, Hsinchu, Taiwan, in 2006. He is currently pursuing the Ph.D.
+% degree in mechanical engineering at Texas A{\&}M University, College
+% Station, TX, USA.
+
+% From 2008 to 2009, he was a Research Assistant with the Institute of
+% Physics, Academia Sinica, Tapei, Taiwan. His research interest includes the
+% development of surface processing and biological/medical treatment
+% techniques using nonthermal atmospheric pressure plasmas, fundamental study
+% of plasma sources, and fabrication of micro- or nanostructured surfaces.
+
+% Mr. Author's awards and honors include the Frew Fellowship (Australian
+% Academy of Science), the I. I. Rabi Prize (APS), the European Frequency and
+% Time Forum Award, the Carl Zeiss Research Award, the William F. Meggers
+% Award and the Adolph Lomb Medal (OSA).
+% \end{IEEEbiographynophoto}
+
+\EOD
+\end{document}

@@ -1,0 +1,45 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2cm,landscape]{geometry}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage{longtable,array,booktabs,xcolor}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{document}
+{\Large\bfseries CARE-QSearch: changes made to the manuscript}\\[2pt]
+Comments are cited as R1--R4 (reviewer) and item number. Items marked \textcolor{red}{TODO} still need the original benchmark outputs (see the response letter).
+
+\small
+\begin{longtable}{P{2.6cm}P{5.6cm}P{8.2cm}P{2.6cm}}
+\toprule
+\textbf{Location} & \textbf{Original} & \textbf{Revised} & \textbf{Comments}\\\midrule\endhead
+Running head, footnote & Template running head; placeholder sponsor text & Authors and title in the running head; funding statement to be confirmed & R4-12\\
+Abstract & Led with the success gain and the 15\% oracle reduction as findings & States that the oracle reductions come from assumed order factors; reports iteration-policy results (98.6\% retention, 12\% lower cost, adaptive +0.038 at 4$\times$ cost), the independence-estimate result and the limitations & R2-1, R4-1, R4-2\\
+Introduction & Novelty as a direct transfer of classical planning & Positioning (no short-circuit in a superposition oracle), Kimura--Takita, clinical uses; contributions rewritten & R1-5, R2-2, R4-11\\
+Related Work & Four groups, [3] as arXiv & Re-grouped, new references, Kimura--Takita paragraph, [3] as \emph{Fortschr.\ Phys.} & R1, R2-3, R2-7, R4-11\\
+III-A Data and grid & ``119,040 rows'' unexplained & Queries, subset construction, conditions, and the factorisation $480\times(40+208)=119{,}040$ & R4-6, R3-8\\
+III-B Model & Eq.~(2) printed as $\max\{1,\mathrm{round}(\cdot)\}$ & Eq.~(2) matches the code (floor); exact rule Eq.~(3); success independent of order; $M=0$ handling & R4-1, R3-3\\
+III-C Oracle and cost model (new) & $G(c_j)$ undefined & Construction, per-predicate cost table, formulas for depth, CX and total cost, order-factor table (assumed constants), Propositions 1--2, benchmark check (no ordering effect), illustrative example & R4-2, R3-1\\
+III-D Planning and policies & CARE score $(1-\hat s)/G$; independence $\hat M$ & CARE score as coded ($-\ln\hat s/G$); $\hat M$ from the empirical joint selectivity (equals the true $M$); adaptive described as a multi-round unknown-$M$ schedule; Fuse and Fuse-95 definitions; Algorithm 1 & R2-5, R4-3\\
+III-E Evaluation & No retention or RAQC protocol & RAQC definition and median use; Wilcoxon/Holm; success-retention definition & R4-8, R3-4, R3-6\\
+III-F Noise model & Not named & Analytic attenuation, four levels, no simulator; not scaling with iterations; depth-dependent alternative & R4-4\\
+III-G Scope & -- & Data loading, classical baselines, no advantage claim, hardware requirements & R3-7, R1-3\\
+IV-A Iteration rules & -- & Implemented rule 3/126 (57/498) suboptimal versus printed rule 81/126 (337/498) & R4-1\\
+IV-B Results & 4--6 significant figures; RAQC missing; sign reversal & Rounded values; ablation table (8 methods); paired table with medians and $p$ values; cost decomposition (10.2 + 1.6 points) & R4-7, R4-8, R4-9, R4-10, R3-2, R3-6\\
+IV-C Independence estimate (new) & -- & Table of $\hat M_{\mathrm{ind}}/M$ on the benchmark queries (median 0.58) & R4-3, R3-3\\
+IV-D Qiskit check & Transpiled side only; presented as validating the trend & Heuristic and transpiled values together; explains that the same factor is applied and the circuit is order-independent & R4-5, R3-5, R1-1\\
+IV-E Noise sensitivity (new) & -- & Depth-dependent analytic table & R4-4, R1-6\\
+Discussion, Conclusion & Resource savings as the defensible result & Narrowed to iteration-policy findings; open question on genuine ordering effects; limitations; future work & R1-2, R1-4, R2-8\\
+Data and Code Availability & -- & Repository, run modes, scripts; pin package versions & R3-8\\
+Front matter & Three identical affiliations; ``SRM University AP'' & One affiliation; ``SRM University-AP'' throughout; Index Terms comma-separated and alphabetical & C6, C7, C8\\
+Abstract, Discussion, Conclusion & ``keeps success within 95\%''; ``16 benchmark queries'' & ``retains at least 95\% of the baseline success''; ``10 multi-predicate benchmark queries''; supplementary run summarised & C9, C10\\
+Fig.~1 & Shaded boxes, overlapping arrowhead, hyphenated words, $k_{\mathrm{asym}}$ & Redrawn without fills, hyphenation or label overlap; $k_{\mathrm{std}}$ & C3, C12\\
+II Related Work & ``variational and noisy-algorithm reviews followed'' & Chronology removed; [8] cited as quantum machine learning & C11\\
+III-C Cost model & ``with $\alpha=10$ the weight'' & ``where $\alpha=10$ is the weight'' & C13\\
+III-D, Table 3, Algorithm 1 & Fuse ordering inconsistent & CARE order for oracle-M and adaptive; greedy expected-prefix-cost for Fuse variants; Algorithm 1 rewritten with $E(\pi)$ & C14\\
+III-E & ``Evaluation Standards''; duplicated ``shots'' & ``Evaluation Metrics''; reworded & C15, C16\\
+IV-B Table 8, Fig.~7, Figs.~4--6 & Column ``$\Delta$ median RAQC''; short Fig.~7 caption; uncited figures & ``median $\Delta$ RAQC'' with explanation; full caption; in-text citations of Figs.~4--7 and Algorithm 1 & C2, C17, C18\\
+IV-C & Fuse-95 only with the true $M$ & Supplementary Fuse-95 run with the independence estimate (Table 9) & C1\\
+References & Mixed order & Numbered by first citation; uncited Qiskit entry removed & C19\\
+\bottomrule
+\end{longtable}
+Comments C1--C19 refer to the second-round list; C4 and C5 were not in the file received.
+\end{document}
