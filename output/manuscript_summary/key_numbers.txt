@@ -1,24 +1,30 @@
-CARE vs Standard Grover mean success difference: 0.0382
-CARE vs Standard Grover mean oracle depth difference: -11.33
-CARE vs Standard Grover mean CX difference: -8.04
-CARE-Fuse vs Standard Grover mean success difference: -0.0790
-CARE-Fuse vs Standard Grover mean oracle depth difference: -11.33
-CARE-Fuse vs Standard Grover mean CX difference: -8.04
-CARE-Fuse vs Standard Grover mean RAQC difference: 67667227563381.92
-CARE-Fuse vs Standard Grover median RAQC difference: -542.94
-CARE-Fuse vs Standard Grover mean total resource cost difference: -892.93
-CARE-Fuse total resource cost paired win rate: 0.9651
-CARE-Fuse resource utility paired win rate: 0.9958
-CARE-Fuse-95 vs Standard Grover mean success difference: 0.0058
-CARE-Fuse-95 vs Standard Grover mean oracle depth difference: -11.33
-CARE-Fuse-95 vs Standard Grover mean CX difference: -8.04
-CARE-Fuse-95 vs Standard Grover mean RAQC difference: 96475560897018.58
-CARE-Fuse-95 vs Standard Grover median RAQC difference: -160.79
-CARE-Fuse-95 vs Standard Grover mean total resource cost difference: -288.22
-CARE-Fuse-95 success retention paired rate: 0.9864
-CARE-Fuse-95 total resource cost paired win rate: 0.9538
-CARE-Fuse-95 resource utility paired win rate: 0.9958
-Qiskit small-N validation cases: 96
-Qiskit validation note: Small-N Qiskit validation completed for 96 cases. Heuristic estimates understate absolute Qiskit depth/CX (median relative errors: depth -0.448, CX -0.353) but preserve the CARE-versus-standard resource-reduction trend.
-Mean oracle-query ratio, quantum rows: 17.8929
-Main limitation: default full runs use transparent heuristic resource estimates; Qiskit validation is a small-N sanity check, not a full hardware/resource proof.
+CARE-QSearch v3 benchmark: key numbers (means; 95% cluster-bootstrap intervals over (dataset, query))
+
+[clean]
+standard_grover                regime=oracle       success=0.9308 [0.9015, 0.9564] ECS mean=13972.2 median=7561.7 [3129.5, 16535.7] cost=13522.7 rows=480
+standard_grover_exact          regime=oracle       success=0.9322 [0.9042, 0.9568] ECS mean=13785.9 median=6619.7 [3062.5, 16535.7] cost=13429.0 rows=480
+standard_grover_retry          regime=oracle       success=1.0000 [1.0000, 1.0000] ECS mean=13972.2 median=7561.7 [3129.5, 16535.7] cost=13972.2 rows=480
+standard_grover-indepM         regime=independence success=0.6948 [0.6013, 0.7843] ECS mean=5209517.3 median=12609.6 [3129.5, 36223.3] cost=19322.2 rows=480
+standard_grover_exact-indepM   regime=independence success=0.6960 [0.6022, 0.7859] ECS mean=5209328.3 median=12487.4 [3062.5, 36223.3] cost=19228.7 rows=480
+standard_grover_retry-indepM   regime=independence success=1.0000 [1.0000, 1.0000] ECS mean=5209517.3 median=12609.6 [3129.5, 36223.3] cost=5209517.3 rows=480
+CARE-QSearch-adaptive          regime=unknown      success=0.9581 [0.9511, 0.9654] ECS mean=11952.9 median=5887.2 [3823.8, 10405.3] cost=11529.8 rows=480
+CARE-Fuse                      regime=independence success=0.8900 [0.8716, 0.9069] ECS mean=14352.8 median=5324.7 [3062.5, 13206.2] cost=13008.5 rows=480
+CARE-Fuse-95                   regime=independence success=0.7266 [0.6446, 0.8029] ECS mean=5185825.5 median=12034.8 [3062.5, 35059.9] cost=18297.0 rows=480
+CARE-Fuse-oracleM              regime=oracle       success=0.8288 [0.7982, 0.8611] ECS mean=11010.9 median=4966.8 [3062.5, 10490.9] cost=8835.7 rows=480
+CARE-Fuse-95-oracleM           regime=oracle       success=0.9300 [0.9027, 0.9538] ECS mean=13205.4 median=6580.1 [3062.5, 16535.7] cost=12769.4 rows=480
+
+[all_conditions]
+standard_grover                regime=oracle       success=0.7730 [0.7588, 0.7873] ECS mean=54199.3 median=8230.1 [4411.5, 17164.7] cost=12977.7 rows=5494
+standard_grover_exact          regime=oracle       success=0.7766 [0.7642, 0.7894] ECS mean=53725.8 median=7673.7 [3577.7, 17164.7] cost=12831.5 rows=5494
+standard_grover_retry          regime=oracle       success=1.0000 [1.0000, 1.0000] ECS mean=54199.3 median=8230.1 [4411.5, 17164.7] cost=54199.3 rows=5494
+standard_grover-indepM         regime=independence success=0.6269 [0.5579, 0.6931] ECS mean=5504496.3 median=11417.8 [4434.2, 35145.0] cost=17255.1 rows=5494
+standard_grover_exact-indepM   regime=independence success=0.6303 [0.5599, 0.6980] ECS mean=5503981.2 median=10021.3 [3577.7, 34747.6] cost=17113.0 rows=5494
+standard_grover_retry-indepM   regime=independence success=1.0000 [1.0000, 1.0000] ECS mean=5504496.3 median=11417.8 [4434.2, 35145.0] cost=5504496.3 rows=5494
+CARE-QSearch-adaptive          regime=unknown      success=0.9066 [0.8850, 0.9255] ECS mean=22021.8 median=7192.3 [4413.3, 12470.1] cost=15086.5 rows=5494
+CARE-Fuse                      regime=independence success=0.7362 [0.7182, 0.7537] ECS mean=59424.7 median=6590.8 [3443.4, 15337.4] cost=11553.9 rows=5494
+CARE-Fuse-95                   regime=independence success=0.6476 [0.5858, 0.7068] ECS mean=4303663.4 median=9888.9 [3575.8, 33079.6] cost=16252.7 rows=5494
+CARE-Fuse-oracleM              regime=oracle       success=0.7055 [0.6730, 0.7369] ECS mean=31875.9 median=5979.2 [3448.8, 12189.4] cost=8552.1 rows=5494
+CARE-Fuse-95-oracleM           regime=oracle       success=0.7756 [0.7630, 0.7885] ECS mean=47938.0 median=7673.7 [3566.6, 17164.7] cost=12274.0 rows=5494
+
+Excluded cell settings (strict policy, oracle marks no record): 266
+Validation: EXPERIMENT VALIDATION (v3): PASS

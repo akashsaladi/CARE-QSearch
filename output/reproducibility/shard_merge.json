@@ -1,0 +1,67 @@
+{
+  "shards": [
+    "shards\\shard_0_of_4",
+    "shards\\shard_1_of_4",
+    "shards\\shard_2_of_4",
+    "shards\\shard_3_of_4"
+  ],
+  "rows": {
+    "raw_results": 96000,
+    "failed_runs": 0,
+    "subsets": 480
+  },
+  "markers": [
+    {
+      "profile": "v3",
+      "mode": "full",
+      "shard": "0/4",
+      "rows": 24000,
+      "queries": [
+        "cleveland_Q001",
+        "cleveland_Q005",
+        "statlog_Q001",
+        "statlog_Q005"
+      ],
+      "seconds": 251.3
+    },
+    {
+      "profile": "v3",
+      "mode": "full",
+      "shard": "1/4",
+      "rows": 24000,
+      "queries": [
+        "cleveland_Q002",
+        "cleveland_Q006",
+        "statlog_Q002",
+        "statlog_Q006"
+      ],
+      "seconds": 269.3
+    },
+    {
+      "profile": "v3",
+      "mode": "full",
+      "shard": "2/4",
+      "rows": 24000,
+      "queries": [
+        "cleveland_Q003",
+        "cleveland_Q007",
+        "statlog_Q003",
+        "statlog_Q007"
+      ],
+      "seconds": 169.3
+    },
+    {
+      "profile": "v3",
+      "mode": "full",
+      "shard": "3/4",
+      "rows": 24000,
+      "queries": [
+        "cleveland_Q004",
+        "cleveland_Q008",
+        "statlog_Q004",
+        "statlog_Q008"
+      ],
+      "seconds": 150.8
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+method,pairs,max_abs_total_cost_difference,max_abs_success_difference,share_with_different_predicate_order
+random_order_grover,5494,0.0,0.0,0.4055333090644339
+rarity_only_grover,5494,0.0,0.0,0.4517655624317437
+gate_cost_only_grover,5494,0.0,0.0,0.12267928649435748
+CARE-QSearch-oracle-M,5494,0.0,0.0,0.47615580633418275

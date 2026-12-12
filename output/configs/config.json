@@ -1,5 +1,5 @@
 {
-  "mode": "plots-only",
+  "mode": "full",
   "alpha_2q": 10.0,
   "lambda_fn": 5.0,
   "lambda_fp": 1.0,
@@ -7,6 +7,7 @@
   "max_queries_per_dataset_full": 8,
   "max_queries_per_dataset_smoke": 6,
   "random_order_repeats": 3,
+  "profile": "v3",
   "seeds": [
     11,
     22,
@@ -23,29 +24,28 @@
     256
   ],
   "shots": [
-    128,
-    256,
-    512,
-    1024,
-    2048,
-    4096
+    1
   ],
   "noise_levels": {
     "clean": {
       "two_qubit_depolarizing": 0.0,
+      "one_qubit_depolarizing": 0.0,
       "readout": 0.0
     },
     "low": {
-      "two_qubit_depolarizing": 0.001,
-      "readout": 0.01
+      "two_qubit_depolarizing": 1e-05,
+      "one_qubit_depolarizing": 1e-06,
+      "readout": 0.005
     },
     "medium": {
-      "two_qubit_depolarizing": 0.005,
-      "readout": 0.03
+      "two_qubit_depolarizing": 0.0001,
+      "one_qubit_depolarizing": 1e-05,
+      "readout": 0.01
     },
     "high": {
-      "two_qubit_depolarizing": 0.02,
-      "readout": 0.05
+      "two_qubit_depolarizing": 0.001,
+      "one_qubit_depolarizing": 0.0001,
+      "readout": 0.02
     }
   },
   "missingness_levels": [
@@ -55,5 +55,6 @@
     0.2,
     0.3
   ],
-  "full_mode_controlled_design": "Full mode avoids an excessive Cartesian product: finite-shot runs use clean/no-missingness across all shots; noise runs use no-missingness at 1024 shots across noise levels; missing-data runs use clean noise at 1024 shots across missingness levels. It uses all configured N values and full seeds with a controlled generated-query panel."
+  "alpha_v3": 10.0,
+  "full_mode_controlled_design": "v3 one-factor design: noise runs use no missing data across all noise levels; missing-data runs use the clean setting across missingness levels and both missing-data policies (one policy, 'none', when nothing is missing). Classical baselines run once per missingness level. Success probabilities are exact single-shot probabilities of measuring a true match, so no shot sweep is needed."
 }

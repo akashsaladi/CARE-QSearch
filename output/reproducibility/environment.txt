@@ -1,6 +1,6 @@
-Python: 3.14.3 (v3.14.3:323c59a5e34, Feb  3 2026, 11:41:37) [Clang 16.0.0 (clang-1600.0.26.6)]
-Platform: macOS-26.5.2-arm64-arm-64bit-Mach-O
-Processor: arm
+Python: 3.11.8 (tags/v3.11.8:db85d51, Feb  6 2024, 22:03:32) [MSC v.1937 64 bit (AMD64)]
+Platform: Windows-10-10.0.26300-SP0
+Processor: AMD64 Family 23 Model 24 Stepping 1, AuthenticAMD
 NumPy: 2.4.3
 Pandas: 3.0.3
 SciPy: 1.17.1
