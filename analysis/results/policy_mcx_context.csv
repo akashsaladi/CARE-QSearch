@@ -1,0 +1,301 @@
+n,K,block,clean_idle,dirty_idle,cx,oneq,depth
+3,1,compute 1,0,0,14,25,32
+3,1,uncompute,0,0,14,25,32
+3,1,mark,0,3,0,1,1
+3,1,marked-set element,1,0,6,7,10
+3,2,compute 1,1,0,12,26,29
+3,2,compute 2,0,1,14,25,32
+3,2,uncompute,0,1,14,25,32
+3,2,mark,0,3,1,6,7
+3,2,marked-set element,2,0,6,7,10
+3,3,compute 1,2,0,12,26,29
+3,3,compute 2,1,1,12,26,29
+3,3,compute 3,0,2,14,25,32
+3,3,uncompute,0,2,14,25,32
+3,3,mark,0,3,6,7,10
+3,3,marked-set element,3,0,6,7,10
+3,4,compute 1,3,0,12,26,29
+3,4,compute 2,2,1,12,26,29
+3,4,compute 3,1,2,12,26,29
+3,4,compute 4,0,3,14,25,32
+3,4,uncompute,0,3,14,25,32
+3,4,mark,0,3,14,20,29
+3,4,marked-set element,4,0,6,7,10
+3,5,compute 1,4,0,12,26,29
+3,5,compute 2,3,1,12,26,29
+3,5,compute 3,2,2,12,26,29
+3,5,compute 4,1,3,12,26,29
+3,5,compute 5,0,4,14,25,32
+3,5,uncompute,0,4,14,25,32
+3,5,mark,0,3,26,43,65
+3,5,marked-set element,5,0,6,7,10
+4,1,compute 1,0,0,36,59,78
+4,1,uncompute,0,0,36,59,78
+4,1,mark,0,4,0,1,1
+4,1,marked-set element,1,0,12,21,29
+4,2,compute 1,1,0,18,41,48
+4,2,compute 2,0,1,30,61,76
+4,2,uncompute,0,1,30,61,76
+4,2,mark,0,4,1,6,7
+4,2,marked-set element,2,0,12,21,29
+4,3,compute 1,2,0,18,41,48
+4,3,compute 2,1,1,18,41,48
+4,3,compute 3,0,2,26,48,68
+4,3,uncompute,0,2,26,48,68
+4,3,mark,0,4,6,7,10
+4,3,marked-set element,3,0,12,21,29
+4,4,compute 1,3,0,18,41,48
+4,4,compute 2,2,1,18,41,48
+4,4,compute 3,1,2,18,41,48
+4,4,compute 4,0,3,26,48,68
+4,4,uncompute,0,3,26,48,68
+4,4,mark,0,4,14,20,29
+4,4,marked-set element,4,0,12,21,29
+4,5,compute 1,4,0,18,41,48
+4,5,compute 2,3,1,18,41,48
+4,5,compute 3,2,2,18,41,48
+4,5,compute 4,1,3,18,41,48
+4,5,compute 5,0,4,26,48,68
+4,5,uncompute,0,4,26,48,68
+4,5,mark,0,4,26,43,65
+4,5,marked-set element,5,0,12,21,29
+5,1,compute 1,0,0,84,129,161
+5,1,uncompute,0,0,84,129,161
+5,1,mark,0,5,0,1,1
+5,1,marked-set element,1,0,18,36,48
+5,2,compute 1,1,0,24,56,63
+5,2,compute 2,0,1,42,90,106
+5,2,uncompute,0,1,42,90,106
+5,2,mark,0,5,1,6,7
+5,2,marked-set element,2,0,18,36,48
+5,3,compute 1,2,0,24,56,59
+5,3,compute 2,1,1,24,56,63
+5,3,compute 3,0,2,42,90,98
+5,3,uncompute,0,2,42,90,98
+5,3,mark,0,5,6,7,10
+5,3,marked-set element,3,0,18,36,48
+5,4,compute 1,3,0,24,56,59
+5,4,compute 2,2,1,24,56,59
+5,4,compute 3,1,2,24,56,63
+5,4,compute 4,0,3,34,63,91
+5,4,uncompute,0,3,34,63,91
+5,4,mark,0,5,14,20,29
+5,4,marked-set element,4,0,18,36,48
+5,5,compute 1,4,0,24,56,59
+5,5,compute 2,3,1,24,56,59
+5,5,compute 3,2,2,24,56,59
+5,5,compute 4,1,3,24,56,63
+5,5,compute 5,0,4,34,63,91
+5,5,uncompute,0,4,34,63,91
+5,5,mark,0,5,26,43,65
+5,5,marked-set element,5,0,18,36,48
+6,1,compute 1,0,0,124,184,203
+6,1,uncompute,0,0,124,184,203
+6,1,mark,0,6,0,1,1
+6,1,marked-set element,1,0,24,51,63
+6,2,compute 1,1,0,30,71,75
+6,2,compute 2,0,1,54,119,129
+6,2,uncompute,0,1,54,119,129
+6,2,mark,0,6,1,6,7
+6,2,marked-set element,2,0,24,51,59
+6,3,compute 1,2,0,30,71,71
+6,3,compute 2,1,1,30,71,75
+6,3,compute 3,0,2,54,114,122
+6,3,uncompute,0,2,54,114,122
+6,3,mark,0,6,6,7,10
+6,3,marked-set element,3,0,24,51,59
+6,4,compute 1,3,0,30,71,71
+6,4,compute 2,2,1,30,71,71
+6,4,compute 3,1,2,30,71,75
+6,4,compute 4,0,3,54,114,122
+6,4,uncompute,0,3,54,114,122
+6,4,mark,0,6,14,20,29
+6,4,marked-set element,4,0,24,51,59
+6,5,compute 1,4,0,30,71,71
+6,5,compute 2,3,1,30,71,71
+6,5,compute 3,2,2,30,71,71
+6,5,compute 4,1,3,30,71,75
+6,5,compute 5,0,4,42,78,114
+6,5,uncompute,0,4,42,78,114
+6,5,mark,0,6,26,43,65
+6,5,marked-set element,5,0,24,51,59
+7,1,compute 1,0,0,180,267,286
+7,1,uncompute,0,0,180,267,286
+7,1,mark,0,7,0,1,1
+7,1,marked-set element,1,0,30,66,75
+7,2,compute 1,1,0,36,86,90
+7,2,compute 2,0,1,66,148,159
+7,2,uncompute,0,1,66,148,159
+7,2,mark,0,7,1,6,7
+7,2,marked-set element,2,0,30,66,71
+7,3,compute 1,2,0,36,86,71
+7,3,compute 2,1,1,36,86,90
+7,3,compute 3,0,2,66,143,122
+7,3,uncompute,0,2,66,143,122
+7,3,mark,0,7,6,7,10
+7,3,marked-set element,3,0,30,66,71
+7,4,compute 1,3,0,36,86,71
+7,4,compute 2,2,1,36,86,71
+7,4,compute 3,1,2,36,86,90
+7,4,compute 4,0,3,66,143,122
+7,4,uncompute,0,3,66,143,122
+7,4,mark,0,7,14,20,29
+7,4,marked-set element,4,0,30,66,71
+7,5,compute 1,4,0,36,86,71
+7,5,compute 2,3,1,36,86,71
+7,5,compute 3,2,2,36,86,71
+7,5,compute 4,1,3,36,86,90
+7,5,compute 5,0,4,66,143,122
+7,5,uncompute,0,4,66,143,122
+7,5,mark,0,7,26,43,65
+7,5,marked-set element,5,0,30,66,71
+8,1,compute 1,0,0,252,359,400
+8,1,uncompute,0,0,252,359,400
+8,1,mark,0,8,0,1,1
+8,1,marked-set element,1,0,36,81,90
+8,2,compute 1,1,0,42,101,102
+8,2,compute 2,0,1,78,177,182
+8,2,uncompute,0,1,78,177,182
+8,2,mark,0,8,1,6,7
+8,2,marked-set element,2,0,36,81,71
+8,3,compute 1,2,0,42,101,75
+8,3,compute 2,1,1,42,101,102
+8,3,compute 3,0,2,78,172,129
+8,3,uncompute,0,2,78,172,129
+8,3,mark,0,8,6,7,10
+8,3,marked-set element,3,0,36,81,71
+8,4,compute 1,3,0,42,101,75
+8,4,compute 2,2,1,42,101,75
+8,4,compute 3,1,2,42,101,102
+8,4,compute 4,0,3,78,172,129
+8,4,uncompute,0,3,78,172,129
+8,4,mark,0,8,14,20,29
+8,4,marked-set element,4,0,36,81,71
+8,5,compute 1,4,0,42,101,75
+8,5,compute 2,3,1,42,101,75
+8,5,compute 3,2,2,42,101,75
+8,5,compute 4,1,3,42,101,102
+8,5,compute 5,0,4,78,172,129
+8,5,uncompute,0,4,78,172,129
+8,5,mark,0,8,26,43,65
+8,5,marked-set element,5,0,36,81,71
+9,1,compute 1,0,0,332,510,611
+9,1,uncompute,0,0,332,510,611
+9,1,mark,0,9,0,1,1
+9,1,marked-set element,1,0,42,96,102
+9,2,compute 1,1,0,48,116,117
+9,2,compute 2,0,1,90,206,212
+9,2,uncompute,0,1,90,206,212
+9,2,mark,0,9,1,6,7
+9,2,marked-set element,2,0,42,96,75
+9,3,compute 1,2,0,48,116,79
+9,3,compute 2,1,1,48,116,117
+9,3,compute 3,0,2,90,201,137
+9,3,uncompute,0,2,90,201,137
+9,3,mark,0,9,6,7,10
+9,3,marked-set element,3,0,42,96,75
+9,4,compute 1,3,0,48,116,79
+9,4,compute 2,2,1,48,116,79
+9,4,compute 3,1,2,48,116,117
+9,4,compute 4,0,3,90,201,137
+9,4,uncompute,0,3,90,201,137
+9,4,mark,0,9,14,20,29
+9,4,marked-set element,4,0,42,96,75
+9,5,compute 1,4,0,48,116,79
+9,5,compute 2,3,1,48,116,79
+9,5,compute 3,2,2,48,116,79
+9,5,compute 4,1,3,48,116,117
+9,5,compute 5,0,4,90,201,137
+9,5,uncompute,0,4,90,201,137
+9,5,mark,0,9,26,43,65
+9,5,marked-set element,5,0,42,96,75
+10,1,compute 1,0,0,452,706,816
+10,1,uncompute,0,0,452,706,816
+10,1,mark,0,10,0,1,1
+10,1,marked-set element,1,0,48,111,117
+10,2,compute 1,1,0,54,131,129
+10,2,compute 2,0,1,102,235,235
+10,2,uncompute,0,1,102,235,235
+10,2,mark,0,10,1,6,7
+10,2,marked-set element,2,0,48,111,79
+10,3,compute 1,2,0,54,130,86
+10,3,compute 2,1,1,54,131,129
+10,3,compute 3,0,2,102,229,151
+10,3,uncompute,0,2,102,229,151
+10,3,mark,0,10,6,7,10
+10,3,marked-set element,3,0,48,111,79
+10,4,compute 1,3,0,54,130,86
+10,4,compute 2,2,1,54,130,86
+10,4,compute 3,1,2,54,131,129
+10,4,compute 4,0,3,102,229,151
+10,4,uncompute,0,3,102,229,151
+10,4,mark,0,10,14,20,29
+10,4,marked-set element,4,0,48,111,79
+10,5,compute 1,4,0,54,130,86
+10,5,compute 2,3,1,54,130,86
+10,5,compute 3,2,2,54,130,86
+10,5,compute 4,1,3,54,131,129
+10,5,compute 5,0,4,102,229,151
+10,5,uncompute,0,4,102,229,151
+10,5,mark,0,10,26,43,65
+10,5,marked-set element,5,0,48,111,79
+11,1,compute 1,0,0,564,936,1130
+11,1,uncompute,0,0,564,936,1130
+11,1,mark,0,11,0,1,1
+11,1,marked-set element,1,0,54,126,129
+11,2,compute 1,1,0,60,146,144
+11,2,compute 2,0,1,114,264,265
+11,2,uncompute,0,1,114,264,265
+11,2,mark,0,11,1,6,7
+11,2,marked-set element,2,0,54,125,86
+11,3,compute 1,2,0,60,144,97
+11,3,compute 2,1,1,60,146,144
+11,3,compute 3,0,2,114,257,173
+11,3,uncompute,0,2,114,257,173
+11,3,mark,0,11,6,7,10
+11,3,marked-set element,3,0,54,125,86
+11,4,compute 1,3,0,60,144,97
+11,4,compute 2,2,1,60,144,97
+11,4,compute 3,1,2,60,146,144
+11,4,compute 4,0,3,114,257,173
+11,4,uncompute,0,3,114,257,173
+11,4,mark,0,11,14,20,29
+11,4,marked-set element,4,0,54,125,86
+11,5,compute 1,4,0,60,144,97
+11,5,compute 2,3,1,60,144,97
+11,5,compute 3,2,2,60,144,97
+11,5,compute 4,1,3,60,146,144
+11,5,compute 5,0,4,114,257,173
+11,5,uncompute,0,4,114,257,173
+11,5,mark,0,11,26,43,65
+11,5,marked-set element,5,0,54,125,86
+12,1,compute 1,0,0,716,1188,1439
+12,1,uncompute,0,0,716,1188,1439
+12,1,mark,0,12,0,1,1
+12,1,marked-set element,1,0,60,141,144
+12,2,compute 1,1,0,66,161,156
+12,2,compute 2,0,1,126,293,288
+12,2,uncompute,0,1,126,293,288
+12,2,mark,0,12,1,6,7
+12,2,marked-set element,2,0,60,139,97
+12,3,compute 1,2,0,66,159,97
+12,3,compute 2,1,1,66,161,156
+12,3,compute 3,0,2,126,286,173
+12,3,uncompute,0,2,126,286,173
+12,3,mark,0,12,6,7,10
+12,3,marked-set element,3,0,60,139,97
+12,4,compute 1,3,0,66,159,97
+12,4,compute 2,2,1,66,159,97
+12,4,compute 3,1,2,66,161,156
+12,4,compute 4,0,3,126,286,173
+12,4,uncompute,0,3,126,286,173
+12,4,mark,0,12,14,20,29
+12,4,marked-set element,4,0,60,139,97
+12,5,compute 1,4,0,66,159,97
+12,5,compute 2,3,1,66,159,97
+12,5,compute 3,2,2,66,159,97
+12,5,compute 4,1,3,66,161,156
+12,5,compute 5,0,4,126,286,173
+12,5,uncompute,0,4,126,286,173
+12,5,mark,0,12,26,43,65
+12,5,marked-set element,5,0,60,139,97

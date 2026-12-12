@@ -1,0 +1,326 @@
+{
+ "summary": {
+  "standard_grover": {
+   "runs": 12480,
+   "success": 0.8164846958258213,
+   "depth": 73.75,
+   "cx": 53.625,
+   "total_cost": 2464.068269230769,
+   "median_raqc": 1508.4958677685952,
+   "mean_k": 2.071875
+  },
+  "standard_grover_exact": {
+   "runs": 12480,
+   "success": 0.8201654678735978,
+   "depth": 73.75,
+   "cx": 53.625,
+   "total_cost": 2432.7173076923077,
+   "median_raqc": 1423.0005943211613,
+   "mean_k": 2.0283653846153844
+  },
+  "random_order_grover": {
+   "runs": 12480,
+   "success": 0.8155667427258614,
+   "depth": 76.47916666666667,
+   "cx": 55.729166666666664,
+   "total_cost": 2525.6697916666667,
+   "median_raqc": 1559.2727272727277,
+   "mean_k": 2.071875
+  },
+  "rarity_only_grover": {
+   "runs": 12480,
+   "success": 0.8172156309470152,
+   "depth": 69.83333333333333,
+   "cx": 50.895833333333336,
+   "total_cost": 2377.160096153846,
+   "median_raqc": 1455.603305785124,
+   "mean_k": 2.071875
+  },
+  "gate_cost_only_grover": {
+   "runs": 12480,
+   "success": 0.820489267202524,
+   "depth": 66.77083333333333,
+   "cx": 48.666666666666664,
+   "total_cost": 2309.693269230769,
+   "median_raqc": 1402.710743801653,
+   "mean_k": 2.071875
+  },
+  "CARE-QSearch-oracle-M": {
+   "runs": 12480,
+   "success": 0.8225000626001603,
+   "depth": 62.416666666666664,
+   "cx": 45.583333333333336,
+   "total_cost": 2211.7665865384615,
+   "median_raqc": 1347.7024793388432,
+   "mean_k": 2.071875
+  },
+  "CARE-QSearch-adaptive": {
+   "runs": 12480,
+   "success": 0.8546632815630008,
+   "depth": 62.416666666666664,
+   "cx": 45.583333333333336,
+   "total_cost": 9955.771153846154,
+   "median_raqc": 9252.92378170695,
+   "mean_k": 3.876923076923077
+  },
+  "CARE-Fuse": {
+   "runs": 12480,
+   "success": 0.7374451074844751,
+   "depth": 62.416666666666664,
+   "cx": 45.583333333333336,
+   "total_cost": 1571.1390224358975,
+   "median_raqc": 1099.81136577708,
+   "mean_k": 1.471794871794872
+  },
+  "CARE-Fuse-95": {
+   "runs": 12480,
+   "success": 0.8222631992437901,
+   "depth": 62.416666666666664,
+   "cx": 45.583333333333336,
+   "total_cost": 2175.8495993589745,
+   "median_raqc": 1289.5611806285224,
+   "mean_k": 2.0347756410256412
+  }
+ },
+ "comparisons": {
+  "CARE-QSearch-adaptive vs standard_grover": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.038178585737179485,
+    "median_diff": 0.02734375,
+    "ci95_low": 0.03470613919771635,
+    "ci95_high": 0.04148130563589243,
+    "wilcoxon_p": 1.9250891394843078e-279
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": 7491.702884615384,
+    "median_diff": 6335.0,
+    "ci95_low": 7315.766117788461,
+    "ci95_high": 7662.343533653846,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 163755208340719.06,
+    "median_diff": 7209.665049029736,
+    "ci95_low": 135134637427221.19,
+    "ci95_high": 193521582539462.25,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-Fuse vs standard_grover": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": -0.07903958834134615,
+    "median_diff": -0.021484375,
+    "ci95_low": -0.08191110659868289,
+    "ci95_high": -0.07610654684213493,
+    "wilcoxon_p": 0.0
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -892.9292467948718,
+    "median_diff": -526.0,
+    "ci95_low": -924.6136538461537,
+    "ci95_high": -862.1319651442308,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 67667227563381.91,
+    "median_diff": -542.9391667516925,
+    "ci95_low": 56264785656336.59,
+    "ci95_high": 80104092547357.61,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-Fuse-95 vs standard_grover": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.00577850341796875,
+    "median_diff": 0.0,
+    "ci95_low": 0.005063680991148338,
+    "ci95_high": 0.0065254152738131,
+    "wilcoxon_p": 3.284069067710918e-21
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -288.2186698717949,
+    "median_diff": -152.0,
+    "ci95_low": -309.9522075320513,
+    "ci95_high": -266.89370993589745,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 96475560897018.58,
+    "median_diff": -160.79338842975199,
+    "ci95_low": 81427522034840.6,
+    "ci95_high": 112768794070092.89,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-QSearch-oracle-M vs standard_grover": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.006015366774338942,
+    "median_diff": 0.00146484375,
+    "ci95_low": 0.005574324192144932,
+    "ci95_high": 0.006450602213541667,
+    "wilcoxon_p": 1.6144285616596196e-134
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -252.30168269230768,
+    "median_diff": -119.0,
+    "ci95_low": -259.70320112179485,
+    "ci95_high": -244.80947115384615,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": -262.586388357773,
+    "median_diff": -137.9330963124546,
+    "ci95_low": -270.06628772305237,
+    "ci95_high": -255.1358207504628,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-QSearch-adaptive vs standard_grover_exact": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.034497813689403044,
+    "median_diff": 0.02734375,
+    "ci95_low": 0.03126636602939703,
+    "ci95_high": 0.037776346451196915,
+    "wilcoxon_p": 1.5434503799750208e-272
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": 7523.053846153846,
+    "median_diff": 6382.0,
+    "ci95_low": 7354.24609375,
+    "ci95_high": 7695.215328525641,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 163755208340788.3,
+    "median_diff": 7248.472130770639,
+    "ci95_low": 135520813308832.58,
+    "ci95_high": 193149140632476.56,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-Fuse vs standard_grover_exact": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": -0.0827203603891226,
+    "median_diff": -0.01953125,
+    "ci95_low": -0.08555292471861228,
+    "ci95_high": -0.07988840152055789,
+    "wilcoxon_p": 0.0
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -861.5782852564103,
+    "median_diff": -119.0,
+    "ci95_low": -892.1169471153846,
+    "ci95_high": -830.4963401442308,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 67667227563451.16,
+    "median_diff": -128.3215779433467,
+    "ci95_low": 56175663060254.664,
+    "ci95_high": 79829693508958.89,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-Fuse-95 vs standard_grover_exact": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.0020977313701923076,
+    "median_diff": 0.0,
+    "ci95_low": 0.0015894513252453927,
+    "ci95_high": 0.0026101537851186897,
+    "wilcoxon_p": 0.0013055977051211736
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -256.8677083333333,
+    "median_diff": -109.0,
+    "ci95_low": -278.09313902243593,
+    "ci95_high": -235.15552684294872,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": 96475560897087.81,
+    "median_diff": -116.56357747191328,
+    "ci95_low": 81467568108623.72,
+    "ci95_high": 112536149839396.27,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "CARE-QSearch-oracle-M vs standard_grover_exact": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.0023345947265625,
+    "median_diff": 0.0,
+    "ci95_low": 0.0016744144146259015,
+    "ci95_high": 0.0029924060136843947,
+    "wilcoxon_p": 1.1726372673942405e-43
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -220.95072115384616,
+    "median_diff": -119.0,
+    "ci95_low": -229.75140825320514,
+    "ci95_high": -212.36111979166668,
+    "wilcoxon_p": 0.0
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": -193.3421522737024,
+    "median_diff": -128.3215779433467,
+    "ci95_low": -204.37275366423916,
+    "ci95_high": -182.5869874871178,
+    "wilcoxon_p": 0.0
+   }
+  },
+  "standard_grover_exact vs standard_grover": {
+   "success_probability": {
+    "n_pairs": 6240,
+    "mean_diff": 0.003680772047776442,
+    "median_diff": 0.0,
+    "ci95_low": 0.0030831830929487184,
+    "ci95_high": 0.004293295053335336,
+    "wilcoxon_p": 1.6089358989404228e-14
+   },
+   "total_resource_cost": {
+    "n_pairs": 6240,
+    "mean_diff": -31.35096153846154,
+    "median_diff": 0.0,
+    "ci95_low": -34.7599719551282,
+    "ci95_high": -28.023962339743594,
+    "wilcoxon_p": 3.0062391806335184e-63
+   },
+   "RAQC": {
+    "n_pairs": 6240,
+    "mean_diff": -69.24423608407055,
+    "median_diff": 0.0,
+    "ci95_low": -76.40808781886024,
+    "ci95_high": -62.08609428893424,
+    "wilcoxon_p": 3.7802747861371363e-63
+   }
+  }
+ },
+ "fuse95_retention": {
+  "standard_grover": 0.9863782051282052,
+  "standard_grover_exact": 0.9807692307692307
+ },
+ "bootstrap_resamples": 10000
+}

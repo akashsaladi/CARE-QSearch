@@ -1,0 +1,352 @@
+{
+ "script": "analysis/dataset_overlap_check.py",
+ "files": {
+  "cleveland": "heart+disease\\processed.cleveland.data",
+  "statlog": "statlog+heart\\heart.dat"
+ },
+ "statlog_rows": 270,
+ "cleveland_rows": 303,
+ "cleveland_rows_with_missing_values": 6,
+ "match_key": [
+  "age",
+  "sex",
+  "trestbps",
+  "chol",
+  "thalach",
+  "oldpeak"
+ ],
+ "match_counts": {
+  "exact_unique": 270
+ },
+ "exact_matches": 270,
+ "distinct_cleveland_rows_exact": 270,
+ "exact_matches_one_to_one": true,
+ "share_statlog_traced_to_cleveland_exact_or_5of6": 1.0,
+ "cleveland_rows_without_statlog_twin": 33,
+ "cleveland_complete_rows": 297,
+ "cleveland_complete_rows_absent_from_statlog": [
+  274,
+  275,
+  276,
+  277,
+  278,
+  279,
+  280,
+  281,
+  282,
+  283,
+  284,
+  285,
+  286,
+  288,
+  289,
+  290,
+  291,
+  292,
+  293,
+  294,
+  295,
+  296,
+  297,
+  298,
+  299,
+  300,
+  301
+ ],
+ "cleveland_complete_rows_absent_from_statlog_label_counts": {
+  "0.0": 10,
+  "1.0": 7,
+  "2.0": 6,
+  "3.0": 3,
+  "4.0": 1
+ },
+ "cleveland_rows_with_missing_ca_or_thal": [
+  87,
+  166,
+  192,
+  266,
+  287,
+  302
+ ],
+ "cleveland_rows_with_missing_ca_or_thal_found_in_statlog": [],
+ "spearman_row_order_statlog_vs_cleveland": -0.35448893522392466,
+ "categorical_agreement_exact_pairs": {
+  "attributes_compared": 8,
+  "mean_agreeing": 8.0,
+  "distribution": {
+   "8": 270
+  }
+ },
+ "categorical_agreement_near_pairs": {
+  "mean_agreeing": null,
+  "distribution": {}
+ },
+ "near_match_details": [],
+ "within_dataset_key_duplicates": {
+  "cleveland": 0,
+  "statlog": 0
+ },
+ "categorical_codings": {
+  "cp": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "1.0": {
+     "1.0": 20
+    },
+    "2.0": {
+     "2.0": 42
+    },
+    "3.0": {
+     "3.0": 79
+    },
+    "4.0": {
+     "4.0": 129
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "fbs": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "0.0": {
+     "0.0": 230
+    },
+    "1.0": {
+     "1.0": 40
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "restecg": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "0.0": {
+     "0.0": 131
+    },
+    "1.0": {
+     "1.0": 2
+    },
+    "2.0": {
+     "2.0": 137
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "exang": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "0.0": {
+     "0.0": 181
+    },
+    "1.0": {
+     "1.0": 89
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "slope": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "1.0": {
+     "1.0": 130
+    },
+    "2.0": {
+     "2.0": 122
+    },
+    "3.0": {
+     "3.0": 18
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "ca": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "0.0": {
+     "0.0": 160
+    },
+    "1.0": {
+     "1.0": 58
+    },
+    "2.0": {
+     "2.0": 33
+    },
+    "3.0": {
+     "3.0": 19
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "thal": {
+   "pairs_compared": 270,
+   "identical_values": 270,
+   "share_identical": 1.0,
+   "share_consistent_with_best_map": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "3.0": {
+     "3.0": 152
+    },
+    "6.0": {
+     "6.0": 14
+    },
+    "7.0": {
+     "7.0": 104
+    }
+   },
+   "verdict": "same coding",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  },
+  "target": {
+   "pairs_compared": 270,
+   "identical_values": null,
+   "share_identical": null,
+   "share_agree_after_binarising": 1.0,
+   "map_statlog_to_cleveland_counts": {
+    "1.0": {
+     "0.0": 150
+    },
+    "2.0": {
+     "1.0": 47,
+     "3.0": 32,
+     "2.0": 29,
+     "4.0": 12
+    }
+   },
+   "verdict": "systematic recoding: Statlog 1 = Cleveland num 0 (absence), Statlog 2 = num 1-4 (presence)",
+   "missing_in_cleveland": 0,
+   "missing_in_statlog": 0
+  }
+ },
+ "target_coding": "systematic recoding: Statlog 1 = Cleveland num 0 (absence), Statlog 2 = num 1-4 (presence)",
+ "controls": {
+  "hungarian": {
+   "reference_rows": 294,
+   "reference_rows_with_complete_key": 270,
+   "statlog_exact_key_matches": 0,
+   "statlog_best_match_5of6": 1,
+   "statlog_best_match_4of6": 29
+  },
+  "switzerland": {
+   "reference_rows": 123,
+   "reference_rows_with_complete_key": 117,
+   "statlog_exact_key_matches": 0,
+   "statlog_best_match_5of6": 0,
+   "statlog_best_match_4of6": 2
+  },
+  "va_long_beach": {
+   "reference_rows": 200,
+   "reference_rows_with_complete_key": 137,
+   "statlog_exact_key_matches": 0,
+   "statlog_best_match_5of6": 0,
+   "statlog_best_match_4of6": 4
+  }
+ },
+ "query_overlap": [
+  {
+   "query": "Q001",
+   "conditions": "age > 60 AND chol > 240",
+   "matches_statlog": 46,
+   "matches_cleveland_same_conditions": 47,
+   "statlog_matches_with_exact_cleveland_twin": 46,
+   "twins_that_also_match_in_cleveland": 46,
+   "cleveland_matches_present_in_statlog": 46
+  },
+  {
+   "query": "Q002",
+   "conditions": "age > 60 AND trestbps > 140 AND chol > 240",
+   "matches_statlog": 14,
+   "matches_cleveland_same_conditions": 15,
+   "statlog_matches_with_exact_cleveland_twin": 14,
+   "twins_that_also_match_in_cleveland": 14,
+   "cleveland_matches_present_in_statlog": 14
+  },
+  {
+   "query": "Q003",
+   "conditions": "age > 55 AND fbs == 1 AND thalach < 130",
+   "matches_statlog": 4,
+   "matches_cleveland_same_conditions": 5,
+   "statlog_matches_with_exact_cleveland_twin": 4,
+   "twins_that_also_match_in_cleveland": 4,
+   "cleveland_matches_present_in_statlog": 4
+  },
+  {
+   "query": "Q004",
+   "conditions": "age > 60 AND chol > 240 AND trestbps > 140 AND thalach < 130",
+   "matches_statlog": 3,
+   "matches_cleveland_same_conditions": 3,
+   "statlog_matches_with_exact_cleveland_twin": 3,
+   "twins_that_also_match_in_cleveland": 3,
+   "cleveland_matches_present_in_statlog": 3
+  },
+  {
+   "query": "Q005",
+   "conditions": "age > 60 AND chol > 240 AND trestbps > 140 AND thalach < 130 AND oldpeak > 1",
+   "matches_statlog": 2,
+   "matches_cleveland_same_conditions": 2,
+   "statlog_matches_with_exact_cleveland_twin": 2,
+   "twins_that_also_match_in_cleveland": 2,
+   "cleveland_matches_present_in_statlog": 2
+  },
+  {
+   "query": "Q006",
+   "conditions": "age > 59",
+   "matches_statlog": 84,
+   "matches_cleveland_same_conditions": 91,
+   "statlog_matches_with_exact_cleveland_twin": 84,
+   "twins_that_also_match_in_cleveland": 84,
+   "cleveland_matches_present_in_statlog": 84
+  },
+  {
+   "query": "Q007",
+   "conditions": "chol > 288.2",
+   "matches_statlog": 54,
+   "matches_cleveland_same_conditions": 57,
+   "statlog_matches_with_exact_cleveland_twin": 54,
+   "twins_that_also_match_in_cleveland": 54,
+   "cleveland_matches_present_in_statlog": 54
+  },
+  {
+   "query": "Q008",
+   "conditions": "chol > 270",
+   "matches_statlog": 80,
+   "matches_cleveland_same_conditions": 84,
+   "statlog_matches_with_exact_cleveland_twin": 80,
+   "twins_that_also_match_in_cleveland": 80,
+   "cleveland_matches_present_in_statlog": 80
+  }
+ ],
+ "interpretation": "270 of the 270 Statlog records (100.0%) have exactly one Cleveland record with the same age, sex, resting blood pressure, serum cholesterol, maximum heart rate and ST depression (270 distinct Cleveland records); there are no ambiguous or near matches. None of the Statlog records has such a twin among the 294 hungarian, 123 switzerland, 200 va long beach records of the same UCI collection (different patients), and the six-attribute key is unique within Cleveland (0 repeated keys). On the matched pairs 7 of the 7 categorical attributes (cp, fbs, restecg, exang, slope, ca, thal) are identical, and the class label is binarised (Statlog 1 = Cleveland num 0, Statlog 2 = num 1-4, 100.0% agreement). Statlog (Heart) is therefore the Cleveland data restricted to 270 of its 297 complete records (27 complete records and the 6 records with a missing value are absent), with a binary label and the rows reordered. The two data sets are not independent replications: every Statlog match of every benchmark query is a Cleveland record that matches the same conditions, the five hand-written queries (identical definitions) are repeated measurements on the same patients, and the generated single-threshold queries use nearly the same thresholds on both. Inference should treat each hand-written query as one cluster (or each query number as one cluster when the generated queries are paired as well), and agreement between the two data sets should not be presented as replication.",
+ "quick": false,
+ "runtime_seconds": 90.89
+}
