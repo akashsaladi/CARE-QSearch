@@ -6,12 +6,15 @@
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Qiskit](https://img.shields.io/badge/Qiskit-2.5.1-6929C4?logo=qiskit&logoColor=white)](https://www.ibm.com/quantum/qiskit)
+[![Data](https://img.shields.io/badge/Data-CC%20BY%204.0-green)](data/README.md)
 [![License](https://img.shields.io/badge/License-not%20chosen-lightgrey)](#license)
+[![smoke](https://github.com/akashsaladi/CARE-QSearch/actions/workflows/smoke.yml/badge.svg)](https://github.com/akashsaladi/CARE-QSearch/actions/workflows/smoke.yml)
 
 [Overview](#overview) •
 [Results](#key-results) •
 [How it works](#how-it-works) •
 [Quick start](#quick-start) •
+[Reproducing the paper](#reproducing-the-paper) •
 [Project structure](#project-structure) •
 [Team](#team)
 
@@ -27,6 +30,7 @@
 - [Key results](#key-results)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
+- [Reproducing the paper](#reproducing-the-paper)
 - [Usage](#usage)
 - [Project structure](#project-structure)
 - [Output files](#output-files)
@@ -49,13 +53,15 @@ What is in this repository:
 - **Benchmark**: 119,040 simulated runs over 6 database sizes (N = 8 to 256), 5 seeds, 4 noise levels and 5 missing-data levels, with classical baselines and paired statistical tests.
 - **Qiskit check**: a separate small-N run that transpiles circuits and compares their depth and CX count with the heuristic estimates.
 
-> **Bottom line:** the useful result is the iteration policy. CARE-Fuse-95 keeps success within 95% of standard Grover in 98.6% of paired runs and cuts mean total cost by about 12%. The lower oracle depth and CX count of the CARE methods come from fixed order factors in [`src/grover.py`](src/grover.py) (0.84 for CARE, 1.00 for standard Grover), so they are assumptions of the cost model, not measurements. With the plain compute-uncompute oracle, gate count does not depend on predicate order at all. Everything here is simulation, and no hardware speedup is claimed.
+- **Revised analysis**: compiled oracle circuits (Qiskit) for every benchmark cell, iteration policies planned with an estimated or unknown number of matches, noise that grows with the iteration count, staged (nested) amplitude amplification and cluster-bootstrap statistics by query ([`analysis/`](analysis)). The paper reports these results; [`reproduce.py`](reproduce.py) regenerates them.
+
+> **Bottom line of the first benchmark:** the useful result is the iteration policy. CARE-Fuse-95 keeps success within 95% of standard Grover in 98.6% of paired runs and cuts mean total cost by about 12%. The lower oracle depth and CX count of the CARE methods come from fixed order factors in [`src/grover.py`](src/grover.py) (0.84 for CARE, 1.00 for standard Grover), so they are assumptions of the cost model, not measurements. With the plain compute-uncompute oracle, gate count does not depend on predicate order at all. Everything here is simulation, and no hardware speedup is claimed.
 
 ---
 
 ## Key results
 
-Full benchmark, 12,480 runs per method, all conditions pooled.
+First-submission (legacy) benchmark, 12,480 runs per method, all conditions pooled. These numbers were regenerated exactly with the pinned environment (`python run_all.py --mode full --force --profile legacy`). The revised compiled-cost analysis is in the paper and in `analysis/results/`.
 
 | Method | Success | Oracle depth | CX count | Total cost |
 |---|---:|---:|---:|---:|
@@ -111,8 +117,8 @@ flowchart LR
 
 ### Prerequisites
 
-- Python 3.11 or newer (the published results were produced with Python 3.14.3)
-- Qiskit and Qiskit Aer only for the small-N validation; the main run does not need them
+- Python 3.11 (the pinned results were produced with Python 3.11.8; the versions in `requirements.txt` are exact)
+- About 2 GB of free memory; the circuit compilations and noisy simulations need Qiskit and Qiskit Aer
 
 ### 1. Clone the repository
 
@@ -135,28 +141,14 @@ macOS / Linux:
 python3 -m pip install -r requirements.txt
 ```
 
-To match the versions used for the published results, install from the frozen list instead: `output/reproducibility/requirements_freeze.txt`.
+`requirements.txt` pins every third-party package the code imports, at the versions used for the paper. A fresh virtual environment avoids clashes with other projects (see [Reproducing the paper](#reproducing-the-paper)).
 
-### 3. Download the datasets
+### 3. Check the datasets
 
-The data is not stored in this repository. The code expects `heart+disease/processed.cleveland.data` and `statlog+heart/heart.dat` in the repository root.
-
-Windows (PowerShell):
-
-```powershell
-Invoke-WebRequest "https://archive.ics.uci.edu/static/public/45/heart+disease.zip" -OutFile heart-disease.zip
-Expand-Archive heart-disease.zip -DestinationPath "heart+disease" -Force
-Invoke-WebRequest "https://archive.ics.uci.edu/static/public/145/statlog+heart.zip" -OutFile statlog-heart.zip
-Expand-Archive statlog-heart.zip -DestinationPath "statlog+heart" -Force
-```
-
-macOS / Linux:
+The two UCI files the code reads are included (`heart+disease/processed.cleveland.data` and `statlog+heart/heart.dat`, CC BY 4.0; see [`data/README.md`](data/README.md) for source, attribution and checksums). Check them, or download them again if they are missing:
 
 ```bash
-curl -L -o heart-disease.zip "https://archive.ics.uci.edu/static/public/45/heart+disease.zip"
-unzip -o heart-disease.zip -d "heart+disease"
-curl -L -o statlog-heart.zip "https://archive.ics.uci.edu/static/public/145/statlog+heart.zip"
-unzip -o statlog-heart.zip -d "statlog+heart"
+python scripts/fetch_data.py
 ```
 
 ### 4. Run
@@ -209,19 +201,31 @@ Noise levels (`NOISE_LEVELS_FULL`) and the cost weight `alpha_2q` are in the sam
 CARE-QSearch/
 ├── README.md               ← you are here
 ├── RUN_COMMANDS.md         ← run commands with extra notes
-├── requirements.txt        ← dependencies
-├── run_all.py              ← entry point
+├── CITATION.cff            ← how to cite this repository
+├── requirements.txt        ← pinned dependencies
+├── reproduce.py            ← one command for every result in the paper
+├── run_all.py              ← benchmark entry point
+├── scripts/
+│   ├── fetch_data.py       ← checks (or downloads) the two UCI files
+│   └── quick_cell_costs.py ← recompiles the small cells and compares with the full table
+├── data/README.md          ← data source, licence, attribution, checksums
+├── heart+disease/          ← processed.cleveland.data, heart-disease.names (UCI, CC BY 4.0)
+├── statlog+heart/          ← heart.dat, heart.doc (UCI, CC BY 4.0)
 ├── src/
 │   ├── config.py           ← grid, seeds, noise levels, paths
 │   ├── data_loader.py      ← loads the two UCI datasets
 │   ├── query_generator.py  ← builds conjunctive queries
+│   ├── cells.py            ← the 480 benchmark cells (dataset, query, seed, N)
+│   ├── circuits.py         ← compiled oracle, diffusion and Grover circuits
+│   ├── staged.py           ← staged (nested) amplitude amplification
+│   ├── unknown_m.py        ← search when the number of matches is unknown
 │   ├── care_qsearch.py     ← CARE score and predicate ordering
 │   ├── oracle.py           ← marked set and oracle resource estimates
-│   ├── grover.py           ← iteration policies, order factors, success
+│   ├── grover.py           ← iteration policies and success probability
 │   ├── noise.py            ← analytic noise model
 │   ├── classical_search.py ← classical baselines
 │   ├── metrics.py          ← RAQC, utility and other metrics
-│   ├── statistics.py       ← paired Wilcoxon tests, Holm correction
+│   ├── statistics.py       ← paired statistics
 │   ├── qiskit_validation.py← small-N transpilation check
 │   ├── tables.py           ← Excel tables
 │   ├── plotting.py         ← figures
@@ -229,8 +233,19 @@ CARE-QSearch/
 │   ├── pandas_compat.py    ← pandas settings
 │   └── utils.py            ← file and logging helpers
 ├── analysis/
-│   └── fuse95_independence_run.py ← Fuse-95 planned with the independence estimate
-├── output/                 ← results from the published run
+│   ├── cell_costs.py               ← compiled gate counts for every cell
+│   ├── compiled_ordering_study.py  ← does predicate order change compiled cost?
+│   ├── compiled_policy_study.py    ← iteration policies on compiled costs
+│   ├── unknown_m_study.py          ← unknown number of matches
+│   ├── staged_search_study.py      ← staged search
+│   ├── noisy_circuit_validation.py ← noisy circuit simulation
+│   ├── cluster_stats.py            ← cluster-bootstrap statistics by query
+│   ├── dataset_overlap_check.py    ← Cleveland / Statlog record overlap
+│   ├── exact_k_bootstrap.py        ← exact-k baseline
+│   ├── fuse95_independence_run.py  ← Fuse-95 planned with the independence estimate
+│   └── results/                    ← outputs of the scripts above
+├── output/                 ← benchmark results
+├── output_legacy/          ← first-submission benchmark results
 └── IEEE ACCESS PAPER/      ← LaTeX source of the paper (build with pdflatex access_revised.tex)
 ```
 
@@ -270,7 +285,9 @@ CARE-QSearch/
 
 | Problem | Fix |
 |---|---|
-| `FileNotFoundError` for `processed.cleveland.data` or `heart.dat` | Download the datasets (step 3) into the repository root. |
+| `FileNotFoundError` for `processed.cleveland.data` or `heart.dat` | Run `python scripts/fetch_data.py`; it checks the SHA-256 of both files and downloads them from UCI if they are missing. |
+| `fetch_data.py` reports a checksum mismatch on Windows | Git may have changed the line endings; the script already accepts CRLF copies. Any other mismatch means the file was edited: delete it and rerun the script. |
+| `ImportError: Missing optional dependency 'tabulate'` | Install the pinned requirements again; `tabulate` is needed for the Markdown summary tables. |
 | Qiskit or Qiskit Aer crashes (segfault) | Leave `CARE_USE_QISKIT` unset; the main run does not use Qiskit. |
 | Matplotlib cannot write its config or cache folder | Set `MPLCONFIGDIR` to a writable folder, e.g. `$env:MPLCONFIGDIR="$env:TEMP\mplconfig"` (PowerShell) or `export MPLCONFIGDIR=/tmp/mplconfig`. |
 | `analysis-only` or `plots-only` finds no results | Run `--mode full` first; raw results are not committed. |

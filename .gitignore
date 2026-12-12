@@ -8,12 +8,31 @@ __pycache__/
 output/raw_results/
 output/aggregated_results/
 output/logs/
+output/shards/
+output/smoke/
+output_legacy/raw_results/
+output_legacy/aggregated_results/
+output_legacy/logs/
+output_legacy/shards/
+output_legacy/smoke/
 
-# Downloaded public datasets are intentionally not committed
-heart+disease/
-statlog+heart/
+# Quick reproduction runs and their logs (python reproduce.py --quick)
+analysis/results/quick/
+reproduce_logs/
+
+# UCI datasets (CC BY 4.0): only the files the code reads, plus their
+# description files, are committed. Everything else in these folders stays local.
+# See data/README.md for source, licence and checksums.
+heart+disease/*
+!heart+disease/processed.cleveland.data
+!heart+disease/heart-disease.names
+statlog+heart/*
+!statlog+heart/heart.dat
+!statlog+heart/heart.doc
 heart-disease.zip
 statlog-heart.zip
+heart+disease.zip
+statlog+heart.zip
 
 # LaTeX build files
 *.aux
@@ -31,4 +50,6 @@ IEEE ACCESS PAPER/CARE_QSearch_overleaf.zip
 IEEE ACCESS PAPER/_ Resubmission-Checklist-6.26.23.docx
 CARE_QSearch_overleaf.zip
 
+# Local session notes (private)
+*-memory/
 

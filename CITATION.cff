@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this software or its results, please cite it as below."
+type: software
+title: "CARE-QSearch: Resource-Aware Quantum Predicate Search for Clinical Relational Data"
+authors:
+  - family-names: Diwakar
+    given-names: Diwakar
+    affiliation: "SRM University-AP"
+  - family-names: Sambhaje
+    given-names: Varsha Santosh
+    affiliation: "SRM University-AP"
+  - family-names: Saladi
+    given-names: Harsha Siva Akash
+    affiliation: "SRM University-AP"
+repository-code: "https://github.com/akashsaladi/CARE-QSearch"
+abstract: >-
+  Simulation code for planning Grover search over conjunctive predicates on clinical
+  records: compiled oracle costs, iteration policies with estimated and unknown match
+  counts, noise-aware iteration choice and staged amplitude amplification, evaluated on
+  the UCI Heart Disease (Cleveland) and Statlog (Heart) datasets.
+keywords:
+  - Grover search
+  - amplitude amplification
+  - quantum database search
+  - clinical data
+  - resource estimation
