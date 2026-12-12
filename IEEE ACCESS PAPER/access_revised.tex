@@ -39,7 +39,7 @@
 
 
 \begin{abstract}
-Clinical record retrieval often requires conjunctions of predicates over demographic, symptomatic, laboratory and exercise-response variables. Grover search offers a quadratic query advantage, but on near-term hardware the compiled oracle, not only the iteration count, decides feasibility. This paper presents CARE-QSearch, a planning framework for conjunctive Grover search over relational clinical records, together with a reproducible benchmark of 119,040 runs on the Cleveland and Statlog heart-disease datasets. The framework ranks predicates by a cost-normalised rarity score and selects the Grover iteration count by one of three policies. We state the oracle construction and prove that, in the plain compute--uncompute construction, gate count does not depend on predicate order, and depth does so only when predicate evaluations run in parallel. Consequently, the oracle-level reductions in the benchmark (about 15\% in depth and CX count) are produced by assumed order factors in the cost model and are not measured on compiled circuits; the small Qiskit check validates absolute counts only. What the benchmark does show is how iteration policies trade success against cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at 12\% lower mean total cost, whereas the unknown-$M$ adaptive policy raises success by 0.038 at four times the cost. On the 10 multi-predicate benchmark queries an independence-based marked-count estimate underestimates $M$ by a median factor of 1.7, and a supplementary run shows that planning CARE-Fuse-95 with it retains 95\% of the baseline success in only 58\% of cells. The study is simulation-based, uses small public datasets and a heuristic cost model, and makes no hardware-speedup claim.
+Clinical record retrieval often requires conjunctions of predicates over demographic, laboratory and exercise-response variables. Grover search offers a quadratic query advantage, but on near-term hardware the compiled oracle, not only the iteration count, decides feasibility. This paper presents CARE-QSearch, a planning framework for conjunctive Grover search over clinical records, with a reproducible 119,040-run benchmark on the Cleveland and Statlog heart-disease datasets. The framework ranks predicates by a cost-normalised rarity score and selects the Grover iteration count by one of three policies. We state the oracle construction and prove that, in the plain compute--uncompute construction, gate count does not depend on predicate order, and depth does so only when predicate evaluations run in parallel. Consequently, the benchmark's oracle-level reductions (about 15\% in depth and CX count) come from assumed order factors, not compiled circuits; the small Qiskit check validates absolute counts only. What the benchmark does show is how iteration policies trade success against cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at 12\% lower mean total cost, whereas the unknown-$M$ adaptive policy raises success by 0.038 at four times the cost. On the 10 multi-predicate benchmark queries an independence-based marked-count estimate underestimates $M$ by a median factor of 1.7, and a supplementary run shows that planning CARE-Fuse-95 with it retains 95\% of the baseline success in only 58\% of cells on both datasets. The study is simulation-based, uses small public datasets and a heuristic cost model, and makes no hardware-speedup claim.
 \end{abstract}
 
 \begin{keywords}
@@ -62,7 +62,7 @@ Public heart-disease benchmarks contain a compact but heterogeneous set of demog
 (1)~An explicit oracle construction and cost model for conjunctive clinical predicates, with two propositions: gate count is order-invariant, and depth is order-dependent only under parallel evaluation (Section~\ref{sec:oracle}).
 (2)~A transparent description of a 119{,}040-run benchmark, including which resource effects are modelled by assumed factors and which are computed (Sections~\ref{sec:grid} and~\ref{sec:oracle}).
 (3)~A comparison of iteration policies on a common oracle, with a decomposition of the cost and success differences into an ordering-factor part and a policy part (Section~\ref{sec:resource}).
-(4)~Checks the first version lacked: the implemented iteration rule against the exact optimum, an independence-based marked-count estimate against the true count, and success under a depth-dependent error channel (Sections~\ref{sec:exact}, \ref{sec:estimate} and~\ref{sec:noise}).
+(4)~Three checks of the modelling assumptions: the implemented iteration rule against the exact optimum, an independence-based marked-count estimate against the true count, and success under a depth-dependent error channel (Sections~\ref{sec:exact}, \ref{sec:estimate} and~\ref{sec:noise}).
 
 \section{Related Work}
 
@@ -133,7 +133,7 @@ which can be zero when $M/N$ is large, and the exact optimum of Boyer \emph{et a
 \kopt=\round\Big(\frac{\pi}{4\theta}-\frac12\Big).
 \label{eq:exact_k}
 \end{equation}
-(The first version of this paper printed $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$, which is not what the code implements; Section~\ref{sec:exact} compares both.) Eq.~(\ref{eq:grover_success}) depends on $M$, $N$ and $k$ only. \emph{The predicate order does not appear in it}, so reordering cannot change the ideal success at a fixed $k$. Order can influence success only through the $k$ a policy selects or through an error channel that depends on the circuit (Section~\ref{sec:noise}).
+(A commonly used variant rounds instead of flooring, $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$; Section~\ref{sec:exact} compares both with the optimum.) Eq.~(\ref{eq:grover_success}) depends on $M$, $N$ and $k$ only. \emph{The predicate order does not appear in it}, so reordering cannot change the ideal success at a fixed $k$. Order can influence success only through the $k$ a policy selects or through an error channel that depends on the circuit (Section~\ref{sec:noise}).
 
 \emph{Queries with no match.} If $M=0$ the search returns a uniformly random index. Candidate indices are therefore verified against the query, and an empty result is reported on failure. Queries with $M=0$ or $M\ge N$ are excluded from the benchmark.
 
@@ -244,7 +244,7 @@ Let $\hat s_j$ be the prevalence of predicate $c_j$ on the database subset. The 
 \mathrm{CARE}(c_j)=\frac{-\ln(\hat s_j+\epsilon)}{G(c_j)+\epsilon},\qquad \epsilon=10^{-9},
 \label{eq:care_score}
 \end{equation}
-and predicates are sorted by descending score to give $\pi_{\mathrm{CARE}}$. (The first version printed $(1-\hat s)/(G+\epsilon)$; the code uses the logarithmic rarity above.) Only CARE-oracle-M and CARE-adaptive use this order. The CARE-Fuse variants order predicates by a greedy rule that minimises the expected prefix cost $E(\pi)=\sum_i\hat s(c_{(1)}\wedge\dots\wedge c_{(i-1)})\,G(c_{(i)})$, with $\hat s(\emptyset)=1$ and the empirical joint selectivity of the prefix; ties are broken by $G$ and then by label. This is a classical short-circuit objective, and the CARE score is not computed for these variants. All four CARE variants use $\phi=0.84$.
+and predicates are sorted by descending score to give $\pi_{\mathrm{CARE}}$. Only CARE-oracle-M and CARE-adaptive use this order. The CARE-Fuse variants order predicates by a greedy rule that minimises the expected prefix cost $E(\pi)=\sum_i\hat s(c_{(1)}\wedge\dots\wedge c_{(i-1)})\,G(c_{(i)})$, with $\hat s(\emptyset)=1$ and the empirical joint selectivity of the prefix; ties are broken by $G$ and then by label. This is a classical short-circuit objective, and the CARE score is not computed for these variants. All four CARE variants use $\phi=0.84$.
 
 \textbf{Marked-count estimate.} Fuse variants plan with $\hat M=\mathrm{clip}\big(\round(N\hat s_{\mathrm{joint}}),1,N-1\big)$, where $\hat s_{\mathrm{joint}}$ is the empirical joint selectivity of the query on the $N$-record subset. This equals the true $M/N$, so $\hat M=M$: the Fuse policies are planned with a known marked count, whereas the adaptive policy is not. The independence product $\hat M_{\mathrm{ind}}=N\prod_j\hat s_j$ is not used; its error is quantified in Section~\ref{sec:estimate}.
 
@@ -322,7 +322,7 @@ The oracle is compiled from the records, so loading cost is embedded in the orac
 \subsection{Iteration Rules}
 \label{sec:exact}
 
-We compared the iteration rules with the exact optimum on the grid $N\in\{8,\dots,256\}$, $M\le N/4$ (126 cells) and on all $M<N$ (498 cells), using ideal success (script \texttt{care\_analysis.py}). The implemented rule, Eq.~(\ref{eq:standard_iterations}), is suboptimal in 3 of 126 cells (mean shortfall 0.0006) and in 57 of 498 cells (mean shortfall 0.025). The rule as printed in the first version, $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$, is suboptimal in 81 of 126 cells (64\%, mean shortfall 0.216) and 337 of 498, which confirms a reviewer's calculation for that formula; for example at $(N,M)=(16,3)$ it gives $P=0.616$ against $0.949$, and at $(64,16)$ it gives $0.25$ against $1.0$. The corrected description matters: the standard baseline of the benchmark is close to the exact optimum, so the adaptive policy's success gain over it (+0.038) is not the recovery of a rounding error. Table~\ref{tab:exactk} gives the breakdown by $N$ and Fig.~\ref{fig:exact} the printed rule against the optimum.
+We compared the iteration rules with the exact optimum on the grid $N\in\{8,\dots,256\}$, $M\le N/4$ (126 cells) and on all $M<N$ (498 cells), using ideal success (script \texttt{care\_analysis.py}). The implemented rule, Eq.~(\ref{eq:standard_iterations}), is suboptimal in 3 of 126 cells (mean shortfall 0.0006) and in 57 of 498 cells (mean shortfall 0.025). The rounded asymptotic rule, $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$, is suboptimal in 81 of 126 cells (64\%, mean shortfall 0.216) and 337 of 498; for example at $(N,M)=(16,3)$ it gives $P=0.616$ against $0.949$, and at $(64,16)$ it gives $0.25$ against $1.0$. The difference matters: the standard baseline of the benchmark is close to the exact optimum, so the adaptive policy's success gain over it (+0.038) is not the recovery of a rounding error. Table~\ref{tab:exactk} gives the breakdown by $N$ and Fig.~\ref{fig:exact} the rounded rule against the optimum.
 
 \begin{table}[t]
 \centering
@@ -331,7 +331,7 @@ We compared the iteration rules with the exact optimum on the grid $N\in\{8,\dot
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{rcccc}
 \toprule
-$N$ & Cells & Implemented (floor) & Printed in v1 (round, $\ge1$) \\
+$N$ & Cells & Implemented (floor) & Rounded ($\ge1$) \\
 \midrule
 8 & 2 [7] & 0 [0] & 1 [4] \\
 16 & 4 [15] & 0 [1] & 2 [9] \\
@@ -348,11 +348,13 @@ All & 126 [498] & 3 [57] & 81 [337] \\
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{fig_exact_vs_asym.png}
-\caption{(a)~Ideal success with the exact iteration count and with the rule printed in the first version for $N=64$ and $M=1,\dots,16$. (b)~Mean success shortfall of that rule by database size.}
+\caption{(a)~Ideal success with the exact iteration count and with the rounded asymptotic rule $\max\{1,\round(\frac\pi4\sqrt{N/M})\}$ for $N=64$ and $M=1,\dots,16$. (b)~Mean success shortfall of that rule by database size.}
 \label{fig:exact}
 \end{figure}
 
-\textbf{Reference of the 95\% constraint.} The Fuse-95 reference is the asymptotic $\kstd$ at $\hat M$. When the reference rule is the printed one, the constraint falls below 95\% of the exact optimum in 14 of 126 grid cells; with the implemented rule the reference is within 0.0006 of the optimum on average. The success-retention rate of the benchmark, evaluated on realised success, is 98.64\%.
+\textbf{Reference of the 95\% constraint.} The Fuse-95 reference is the asymptotic $\kstd$ at $\hat M$. When the reference rule is the rounded one, the constraint falls below 95\% of the exact optimum in 14 of 126 grid cells; with the implemented rule the reference is within 0.0006 of the optimum on average. The success-retention rate of the benchmark, evaluated on realised success, is 98.64\%.
+
+\textbf{Exact-$k$ baseline.} To test whether any reported gain is a rounding artefact, we reran the full benchmark with the exact optimum of Eq.~(\ref{eq:exact_k}) as an additional baseline (12{,}480 runs on the same grid, seeds and subsets, with the predicate order as written; script \texttt{exact\_k\_bootstrap.py}). The rerun reproduces every published value of the other methods. The exact rule reaches a mean success of 0.820 against 0.816 for the implemented rule (paired difference $+0.004$, 95\% CI $[0.003, 0.004]$) at a mean total cost of 2433 against 2464 (Table~\ref{tab:ablation}). Against the exact baseline, CARE-adaptive still gains 0.035 in success (95\% CI $[0.031, 0.038]$) at a mean extra cost of 7523, and CARE-Fuse-95 keeps a success difference of $+0.002$ ($[0.002, 0.003]$) while lowering mean total cost by 257 (10.6\%); its success-retention rate against the exact reference is 98.1\% (Table~\ref{tab:paired}). The conclusions of Section~\ref{sec:resource} therefore do not depend on whether the implemented or the exact rule is the baseline.
 
 \subsection{Resource Results}
 \label{sec:resource}
@@ -387,7 +389,7 @@ CARE-Fuse-95 & $0.927\pm0.105$ & $62.4\pm26.6$ & $45.6\pm14.5$ & $2.15\!\times\!
 
 \begin{table}[t]
 \centering
-\caption{Ablation over all conditions (12{,}480 runs per method). Depth and CX differences between methods with the same $k$ are the order factors of Table~\ref{tab:phi}. Median RAQC over all conditions is available for the four main methods.}
+\caption{Ablation over all conditions (12{,}480 runs per method). Depth and CX differences between methods with the same $k$ are the order factors of Table~\ref{tab:phi}. The exact-$k$ baseline uses Eq.~(\ref{eq:exact_k}) with the order as written.}
 \label{tab:ablation}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -395,10 +397,11 @@ CARE-Fuse-95 & $0.927\pm0.105$ & $62.4\pm26.6$ & $45.6\pm14.5$ & $2.15\!\times\!
 Method & Success & Depth & CX & Total cost & Median RAQC \\
 \midrule
 Standard Grover & 0.816 & 73.8 & 53.6 & 2464 & 1508 \\
-Random order & 0.816 & 76.5 & 55.7 & 2526 & -- \\
-Rarity-only order & 0.817 & 69.8 & 50.9 & 2377 & -- \\
-Gate-cost-only order & 0.820 & 66.8 & 48.7 & 2310 & -- \\
-CARE-oracle-M & 0.823 & 62.4 & 45.6 & 2212 & -- \\
+Standard Grover, exact $k$ & 0.820 & 73.8 & 53.6 & 2433 & 1423 \\
+Random order & 0.816 & 76.5 & 55.7 & 2526 & 1559 \\
+Rarity-only order & 0.817 & 69.8 & 50.9 & 2377 & 1456 \\
+Gate-cost-only order & 0.820 & 66.8 & 48.7 & 2310 & 1403 \\
+CARE-oracle-M & 0.823 & 62.4 & 45.6 & 2212 & 1348 \\
 CARE-adaptive & 0.855 & 62.4 & 45.6 & 9956 & 9253 \\
 CARE-Fuse & 0.737 & 62.4 & 45.6 & 1571 & 1100 \\
 CARE-Fuse-95 & 0.822 & 62.4 & 45.6 & 2176 & 1290 \\
@@ -406,20 +409,26 @@ CARE-Fuse-95 & 0.822 & 62.4 & 45.6 & 2176 & 1290 \\
 \end{tabular}}
 \end{table}
 
-\textbf{Paired effects.} Fig.~\ref{fig:tradeoff} shows the trade-off between success, CX count, relative cost and RAQC for all methods. Table~\ref{tab:paired} gives the paired effects against standard Grover over 6{,}240 matched pairs. All differences are significant after Holm correction, but the success difference of CARE-Fuse-95 is small (mean $+0.006$, median 0) and it is partly produced by the noise term. CARE-adaptive raises mean success by 0.038 (median 0.027) at about four times the total cost, and its median RAQC is higher than the baseline's (+7210), because the extra rounds are repeated runs. CARE-Fuse-95 lowers the median total cost by 152 and the median RAQC by 161, and wins the paired total-cost comparison in 95.4\% of pairs. Under clean conditions its mean success is 0.002 below the baseline (Table~\ref{tab:clean}), while over all conditions it is 0.006 above; neither is a reliable gain, since the standard deviation is about 0.1. The mean of the per-run RAQC is not reduced by any CARE variant because of outliers at near-zero success, and only medians are reported.
+\textbf{Paired effects.} Fig.~\ref{fig:tradeoff} shows the trade-off between success, CX count, relative cost and RAQC for all methods. Table~\ref{tab:paired} gives the paired effects against standard Grover over 6{,}240 matched pairs, with bootstrap 95\% confidence intervals, and repeats them against the exact-$k$ baseline. All differences are significant after Holm correction, but the success difference of CARE-Fuse-95 is small (mean $+0.006$, median 0) and it is partly produced by the noise term. CARE-adaptive raises mean success by 0.038 (median 0.027) at about four times the total cost, and its median RAQC is higher than the baseline's (+7210), because the extra rounds are repeated runs. CARE-Fuse-95 lowers the median total cost by 152 and the median RAQC by 161, and wins the paired total-cost comparison in 95.4\% of pairs. Under clean conditions its mean success is 0.002 below the baseline (Table~\ref{tab:clean}), while over all conditions it is 0.006 above; neither is a reliable gain, since the standard deviation is about 0.1. The mean of the per-run RAQC is not reduced by any CARE variant because of outliers at near-zero success, and only medians are reported.
 
 \begin{table}[t]
 \centering
-\caption{Paired effects versus standard Grover (6{,}240 pairs, all conditions; Wilcoxon signed-rank). The column ``median $\Delta$ RAQC'' is the median of the paired differences; it is not the difference of the medians in Table~\ref{tab:ablation}.}
+\caption{Paired effects over 6{,}240 matched pairs (all conditions). Each cell gives the mean difference with its bootstrap 95\% confidence interval (10{,}000 resamples of pairs) and the median difference. The column ``median $\Delta$ RAQC'' is the median of the paired differences; it is not the difference of the medians in Table~\ref{tab:ablation}. $p$: Wilcoxon signed-rank test on success.}
 \label{tab:paired}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
-Method & $\Delta$ success (mean / median) & $\Delta$ total cost (mean / median) & median $\Delta$ RAQC & $p$ (success) \\
+Method & $\Delta$ success: mean [95\% CI] / median & $\Delta$ total cost: mean [95\% CI] / median & median $\Delta$ RAQC & $p$ (success) \\
 \midrule
-CARE-adaptive & $+0.038$ / $+0.027$ & $+7492$ / $+6335$ & $+7210$ & $<10^{-278}$ \\
-CARE-Fuse & $-0.079$ / $-0.021$ & $-893$ / $-526$ & $-543$ & $<10^{-300}$ \\
-CARE-Fuse-95 & $+0.006$ / $0$ & $-288$ / $-152$ & $-161$ & $3\times10^{-21}$ \\
+\multicolumn{5}{l}{\emph{Versus standard Grover (implemented rule, Eq.~(\ref{eq:standard_iterations}))}} \\
+CARE-adaptive & $+0.038$ [$0.035$, $0.042$] / $+0.027$ & $+7492$ [$7316$, $7662$] / $+6335$ & $+7210$ & $<10^{-278}$ \\
+CARE-Fuse & $-0.079$ [$-0.082$, $-0.076$] / $-0.021$ & $-893$ [$-925$, $-862$] / $-526$ & $-543$ & $<10^{-300}$ \\
+CARE-Fuse-95 & $+0.006$ [$0.005$, $0.007$] / $0$ & $-288$ [$-310$, $-267$] / $-152$ & $-161$ & $3\times10^{-21}$ \\
+\midrule
+\multicolumn{5}{l}{\emph{Versus standard Grover with the exact optimum, Eq.~(\ref{eq:exact_k})}} \\
+CARE-adaptive & $+0.035$ [$0.031$, $0.038$] / $+0.027$ & $+7523$ [$7354$, $7695$] / $+6382$ & $+7248$ & $<10^{-271}$ \\
+CARE-Fuse & $-0.083$ [$-0.086$, $-0.080$] / $-0.020$ & $-862$ [$-892$, $-831$] / $-119$ & $-128$ & $<10^{-300}$ \\
+CARE-Fuse-95 & $+0.002$ [$0.002$, $0.003$] / $0$ & $-257$ [$-278$, $-235$] / $-109$ & $-117$ & $1\times10^{-3}$ \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -443,24 +452,32 @@ Fig.~\ref{fig:scaling} shows the scaling of search and oracle cost with the data
 \subsection{Independence-Based Marked-Count Estimate}
 \label{sec:estimate}
 
-Maximum heart rate, exercise-induced angina, oldpeak and ST slope are exercise-response measures that correlate with age and with each other, so the independence product $\hat M_{\mathrm{ind}}=N\prod_j\hat s_j$ can be biased. Table~\ref{tab:indep} compares it with the true marked count on the 10 multi-predicate benchmark queries (the single-predicate queries are exact by definition). The estimate underestimates $M$ on every query: the ratio $\hat M_{\mathrm{ind}}/M$ has median 0.58 and ranges from 0.34 (five predicates) to 1.00. Since the underestimate grows with $K$, a planner that used it would choose too many iterations for large $K$ (for $M=2$, $N=303$ the estimate is 0.7 and would be floored to 1). The benchmark avoids the problem by using the empirical joint selectivity (Section~\ref{sec:care}); this means that the Fuse policies are planned with the true $M$, which is stated here as an assumption. The effect of this bias on the 95\% constraint is examined in the supplementary run below.
+Maximum heart rate, exercise-induced angina, oldpeak and ST slope are exercise-response measures that correlate with age and with each other, so the independence product $\hat M_{\mathrm{ind}}=N\prod_j\hat s_j$ can be biased. Table~\ref{tab:indep} compares it with the true marked count on the 10 multi-predicate benchmark queries (the single-predicate queries are exact by definition). The estimate underestimates $M$ in nine of the ten cases and is exact in one (Q003 on Statlog): the ratio $\hat M_{\mathrm{ind}}/M$ has median 0.58 and ranges from 0.34 (five predicates) to 1.00. Since the underestimate grows with $K$, a planner that used it would choose too many iterations for large $K$ (for $M=2$, $N=303$ the estimate is 0.7 and would be floored to 1). The benchmark avoids the problem by using the empirical joint selectivity (Section~\ref{sec:care}); this means that the Fuse policies are planned with the true $M$, which is stated here as an assumption. The effect of this bias on the 95\% constraint is examined in the supplementary run below.
 
-\textbf{Fuse-95 under the independence estimate.} We repeated the CARE-Fuse-95 planning on the Cleveland data with $\hat M=\mathrm{clip}(\mathrm{round}(N\prod_j\hat s_j),1,N-1)$ in place of the joint estimate, and evaluated the chosen $k$ by its ideal success at the true $M$ (script \texttt{fuse95\_independence\_run.py}; 240 cells, 8 queries, 5 seeds, 6 sizes). A cell retains the baseline success if $P_k\ge0.95\,P_{\kstd}$ at the true $M$. With the joint estimate the constraint holds in all 240 cells by construction and the mean cost ratio to the standard rule is 0.85. With the independence estimate it holds in 57.5\% of cells (Table~\ref{tab:fuseind}); the mean success falls from 0.92 to 0.70, the mean shortfall in violating cells is 0.47, and the mean cost ratio rises to 1.13, because the underestimated $\hat M$ leads to too many iterations that overshoot the optimum. The effect grows with $K$: single-predicate queries are unaffected, while for $K\ge3$ only 22.5\% of cells retain the baseline success. This run is supplementary: it uses a public CSV copy of the Cleveland data that differs from the authors' file (the true $M$ differs by one on three of the eight queries), ideal clean success and no noise term, and it can be repeated on the original files with the supplied script. A correlation-aware estimator is needed before Fuse-95 is used without the true marked count.
+\textbf{Fuse-95 under the independence estimate.} We repeated the CARE-Fuse-95 planning on both datasets with $\hat M=\mathrm{clip}(\mathrm{round}(N\prod_j\hat s_j),1,N-1)$ in place of the joint estimate, and evaluated the chosen $k$ by its ideal success at the true $M$ (script \texttt{fuse95\_independence\_run.py} on the original UCI files; 240 cells per dataset, 8 queries, 5 seeds, 6 sizes). A cell retains the baseline success if $P_k\ge0.95\,P_{\kstd}$ at the true $M$. With the joint estimate the constraint holds in all cells by construction and the mean cost ratio to the standard rule is 0.85 (Cleveland) and 0.87 (Statlog). With the independence estimate it holds in 58.8\% of Cleveland cells and 57.9\% of Statlog cells (Table~\ref{tab:fuseind}); the mean success falls from 0.92 to 0.71 (Cleveland) and from 0.94 to 0.75 (Statlog), the mean shortfall in violating cells is 0.47 and 0.42, and the mean cost ratio rises to 1.11 and 1.10, because the underestimated $\hat M$ leads to too many iterations that overshoot the optimum. The effect grows with $K$: single-predicate queries are unaffected, while for $K\ge3$ only 23.3\% (Cleveland) and 24.2\% (Statlog) of cells retain the baseline success. The run uses ideal clean success and no noise term. A correlation-aware estimator is needed before Fuse-95 is used without the true marked count.
 
 \begin{table}[t]
 \centering
-\caption{CARE-Fuse-95 planned with the independence estimate (Cleveland, 240 cells; ideal success at the true $M$).}
+\caption{CARE-Fuse-95 planned with the independence estimate (240 cells per dataset; ideal success at the true $M$). Rows by $K$ use the independence estimate.}
 \label{tab:fuseind}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
 Group & cells & mean $\hat M/M$ & retains 95\% & mean success & cost ratio \\
 \midrule
-$K=1$ & 90 & 1.00 & 100\% & 0.861 & 0.82 \\
-$K=2$ & 30 & 0.79 & 70.0\% & 0.824 & 1.18 \\
-$K\ge3$ & 120 & 0.54 & 22.5\% & 0.552 & 1.35 \\
-All, independence & 240 & 0.74 & 57.5\% & 0.702 & 1.13 \\
-All, joint estimate & 240 & 1.00 & 100\% & 0.922 & 0.85 \\
+\multicolumn{6}{l}{\emph{Cleveland}} \\
+$K=1$ & 90 & 1.00 & 100\% & 0.854 & 0.82 \\
+$K=2$ & 30 & 0.83 & 76.7\% & 0.857 & 1.11 \\
+$K\ge3$ & 120 & 0.55 & 23.3\% & 0.559 & 1.33 \\
+All, independence & 240 & 0.75 & 58.8\% & 0.707 & 1.11 \\
+All, joint estimate & 240 & 1.00 & 100\% & 0.919 & 0.85 \\
+\midrule
+\multicolumn{6}{l}{\emph{Statlog}} \\
+$K=1$ & 90 & 1.00 & 100\% & 0.904 & 0.88 \\
+$K=2$ & 30 & 0.90 & 66.7\% & 0.844 & 1.05 \\
+$K\ge3$ & 120 & 0.59 & 24.2\% & 0.604 & 1.28 \\
+All, independence & 240 & 0.78 & 57.9\% & 0.746 & 1.10 \\
+All, joint estimate & 240 & 1.00 & 100\% & 0.941 & 0.87 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -513,16 +530,16 @@ CARE-Fuse-95 & 72.0 & 210.6 & 45.4 & 120.8 \\
 \subsection{Sensitivity to Depth-Dependent Noise}
 \label{sec:noisetab}
 
-Table~\ref{tab:noise} applies the depth-dependent channel of Section~\ref{sec:noise} to the 126-cell grid with the exact optimum as reference. With $D$ layers per iteration and per-layer error $\varepsilon$, the exact rule keeps its advantage over the printed rule at every noise level, but the advantage shrinks as depth and error grow (0.026 at $D=250$, $\varepsilon=10^{-2}$, where mean success is below 0.18 for every policy). Success then falls with every added iteration, so a policy that uses several times more iterations than the baseline, as the adaptive policy does, cannot be expected to keep its ideal-success advantage on hardware. This is an analytic sensitivity analysis, not a hardware result.
+Table~\ref{tab:noise} applies the depth-dependent channel of Section~\ref{sec:noise} to the 126-cell grid with the exact optimum as reference. With $D$ layers per iteration and per-layer error $\varepsilon$, the exact rule keeps its advantage over the rounded rule at every noise level, but the advantage shrinks as depth and error grow (0.026 at $D=250$, $\varepsilon=10^{-2}$, where mean success is below 0.18 for every policy). Success then falls with every added iteration, so a policy that uses several times more iterations than the baseline, as the adaptive policy does, cannot be expected to keep its ideal-success advantage on hardware. This is an analytic sensitivity analysis, not a hardware result.
 
 \begin{table}[t]
 \centering
-\caption{Mean success over the grid under the depth-dependent depolarising model: printed-rule baseline, exact optimum, Fuse-95 with exact reference, and best $k$ per cell.}
+\caption{Mean success over the grid under the depth-dependent depolarising model: rounded-rule baseline, exact optimum, Fuse-95 with exact reference, and best $k$ per cell.}
 \label{tab:noise}
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{rrcccc}
 \toprule
-$D$ & $\varepsilon$ & Printed rule & Exact & Fuse-95 & Best $k$ \\
+$D$ & $\varepsilon$ & Rounded rule & Exact & Fuse-95 & Best $k$ \\
 \midrule
 60 & $10^{-4}$ & 0.737 & 0.953 & 0.952 & 0.953 \\
 60 & $10^{-3}$ & 0.644 & 0.861 & 0.863 & 0.863 \\
@@ -538,13 +555,13 @@ $D$ & $\varepsilon$ & Printed rule & Exact & Fuse-95 & Best $k$ \\
 
 \section{Discussion}
 
-The results support a narrower conclusion than the first version stated. The framework and the benchmark show how iteration policies trade realised success against modelled cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at about 12\% lower mean total cost, and most of that saving (10.2 of 11.7 points) comes from the order factor, which is an assumption. The adaptive policy buys +0.038 success with repeated rounds at four times the cost, and its advantage would shrink under depth-dependent noise.
+The results support a narrow conclusion. The framework and the benchmark show how iteration policies trade realised success against modelled cost: CARE-Fuse-95 retains at least 95\% of the baseline success in 98.6\% of paired runs at about 12\% lower mean total cost, and most of that saving (10.2 of 11.7 points) comes from the order factor, which is an assumption. The adaptive policy buys +0.038 success with repeated rounds at four times the cost, and its advantage would shrink under depth-dependent noise.
 
 The central question for resource-aware ordering remains open. In the plain compute--uncompute construction gate count is order-invariant, and depth is order-dependent only under parallel evaluation; on the benchmark's own predicate costs that effect is zero. A genuine ordering effect would have to come from gate cancellations between adjacent compute and uncompute blocks after transpilation, from logic minimisation that depends on the predicate sequence, or from a hardware-specific scheduling effect. These can only be shown by compiling predicate-based oracles for several orderings and counting the result, which the present study does not do.
 
 For clinical use, the framework suits queries that are repeated over a changing cohort definition, such as eligibility criteria with several clinical thresholds. It does not replace diagnostic modelling.
 
-\textbf{Limitations.} (i)~Oracle resources are heuristic estimates in which predicate order enters through assumed order factors; no compiled predicate-based oracle was compared across orderings. (ii)~Success is analytic with a noise attenuation that does not grow with the iteration count; no circuit or device simulator was run. (iii)~The Fuse policies are planned with the true marked count. The supplementary independence-estimate run is Cleveland-only and uses ideal success. (iv)~Cleveland and Statlog have 303 and 270 records and the largest search space is 256 records; real clinical repositories are larger, noisier, more heterogeneous and may contain temporal structure. (v)~The Qiskit check covers $N\le32$ and does not test ordering. (vi)~There is no hardware execution, no QRAM claim, no simulator-runtime claim and no hardware-advantage claim, and no comparison against comparator-optimised, ESOP-minimised or backend-aware oracle construction, or against database reordering \cite{kimura2026database}.
+\textbf{Limitations.} (i)~Oracle resources are heuristic estimates in which predicate order enters through assumed order factors; no compiled predicate-based oracle was compared across orderings. (ii)~Success is analytic with a noise attenuation that does not grow with the iteration count; no circuit or device simulator was run. (iii)~The Fuse policies are planned with the true marked count. The independence-estimate run uses ideal success without noise. (iv)~Cleveland and Statlog have 303 and 270 records and the largest search space is 256 records; real clinical repositories are larger, noisier, more heterogeneous and may contain temporal structure. (v)~The Qiskit check covers $N\le32$ and does not test ordering. (vi)~There is no hardware execution, no QRAM claim, no simulator-runtime claim and no hardware-advantage claim, and no comparison against comparator-optimised, ESOP-minimised or backend-aware oracle construction, or against database reordering \cite{kimura2026database}.
 
 \section{Conclusion and Future Scope}
 
@@ -553,7 +570,7 @@ CARE-QSearch frames clinical conjunctive retrieval as Grover search whose oracle
 Future work should (i) replace the order factors by measured counts from compiled predicate-based oracles for several orderings, with transpilation to a stated coupling map, and compare with comparator-optimised circuits \cite{sanchez2025automatic}, ESOP minimisation and database reordering \cite{kimura2026database}; (ii) run the policies under a circuit-level noise simulator so that iterations are penalised in success; (iii) evaluate the Fuse constraint with a correlation-aware marked-count estimator \cite{getoor2001selectivity} instead of the true count or the independence product (Section~\ref{sec:estimate}); (iv) extend to larger and temporally structured clinical repositories and to complete-circuit validation on real devices; and (v) study fault-tolerant cost models and privacy-preserving clinical information flows.
 
 \section*{Data and Code Availability}
-The experiment code has a single entry point (\texttt{run\_all.py}) with modes \texttt{smoke}, \texttt{full}, \texttt{analysis-only}, \texttt{plots-only} and \texttt{qiskit-validation}, and the repository stores the generated queries, seeds, subsets, paired statistical tests, result tables and the small-$N$ Qiskit workbook at \url{https://github.com/diwakardkk/CARE-QSearch}. The UCI datasets are downloaded from the UCI repository with the commands given there. The exact-versus-asymptotic analysis, the cost-model proposition check, the noise sensitivity table, the independence-estimate comparison and the ordering-effect check of this revision are provided in \texttt{care\_analysis.py} and \texttt{repo\_checks.py}.
+The experiment code has a single entry point (\texttt{run\_all.py}) with modes \texttt{smoke}, \texttt{full}, \texttt{analysis-only}, \texttt{plots-only} and \texttt{qiskit-validation}, and the repository stores the generated queries, seeds, subsets, paired statistical tests, result tables and the small-$N$ Qiskit workbook at \url{https://github.com/diwakardkk/CARE-QSearch}. The published results were produced with Python 3.14.3, NumPy 2.4.3, pandas 3.0.3, SciPy 1.17.1, Qiskit 2.5.1 and Qiskit Aer 0.17.2; these versions are pinned in \texttt{requirements.txt}, and the full environment is stored in \texttt{output/reproducibility/}. The Qiskit check transpiles with basis $\{x,h,z,cx,ccx,u_1,u_2,u_3\}$, optimisation level 1 and no coupling map. The UCI datasets are downloaded from the UCI repository with the commands given there. The exact-versus-asymptotic analysis, the cost-model proposition check, the noise sensitivity table, the independence-estimate comparison and the ordering-effect check are provided in \texttt{care\_analysis.py} and \texttt{repo\_checks.py}; the exact-$k$ baseline and the bootstrap confidence intervals in \texttt{exact\_k\_bootstrap.py}; and the independence-estimate run of CARE-Fuse-95 in \texttt{fuse95\_independence\_run.py}.
 
 \section*{Acknowledgment}
 The authors acknowledge SRM University-AP for providing the academic environment and computational support required to conduct this research.
