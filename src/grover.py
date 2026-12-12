@@ -7,7 +7,21 @@ import time
 import numpy as np
 import pandas as pd
 
-from .metrics import bbht_schedule, bbht_success_probability, grover_success_probability, optimal_iterations, retrieval_metrics
+from .metrics import (
+    bbht_schedule,
+    bbht_success_probability,
+    exact_iterations,
+    expected_cost_to_success,
+    grover_success_probability,
+    ideal_true_hit_probability,
+    iteration_survival,
+    noisy_true_hit_probability,
+    optimal_iterations,
+    retrieval_metrics,
+    schedule_expected_cost,
+    schedule_expected_sum,
+    total_circuit_cost,
+)
 from .oracle import marked_indices as clinical_marked_indices
 from .oracle import build_compiled_predicate_oracle
 from .query_generator import Condition, estimate_joint_selectivity, order_conditions
@@ -15,6 +29,7 @@ from .query_generator import Condition, estimate_joint_selectivity, order_condit
 
 ORDER_FACTORS = {
     "standard_grover": 1.0,
+    "standard_grover_exact": 1.0,
     "random_order_grover": 1.03,
     "rarity_only_grover": 0.94,
     "gate_cost_only_grover": 0.90,
@@ -33,6 +48,7 @@ def _stable_seed_offset(text: str, modulo: int = 10000) -> int:
 def _ordering_name(method: str) -> str:
     return {
         "standard_grover": "standard",
+        "standard_grover_exact": "standard",
         "random_order_grover": "random",
         "rarity_only_grover": "rarity",
         "gate_cost_only_grover": "cost",
@@ -183,6 +199,12 @@ def run_grover_method(
         resource_utility = choice["resource_utility"]
         total_resource_cost = choice["total_resource_cost"]
         iteration_policy = choice["iteration_policy"]
+    elif method == "standard_grover_exact":
+        theta = math.asin(math.sqrt(M / N)) if 0 < M < N else 0.0
+        iterations = max(0, int(round(math.pi / (4.0 * theta) - 0.5))) if theta > 0 else 0
+        clean_p = grover_success_probability(N, M, iterations)
+        oracle_calls = 2 * iterations + 1
+        total_resource_cost = _total_search_resource_cost(iterations, oracle, alpha_2q)
     else:
         iterations = optimal_iterations(N, M)
         clean_p = grover_success_probability(N, M, iterations)
@@ -240,3 +262,220 @@ def run_grover_method(
         "adaptive_schedule": adaptive_schedule,
         "marked_indices": sorted(marked),
     }
+
+
+# ---------------------------------------------------------------------------
+# v3 profile: compiled costs (phi = 1 for every method), planning with the true or an
+# estimated marked count, iteration-dependent noise, success scored against true
+# matches and expected cost to the first verified hit (ECS)
+# ---------------------------------------------------------------------------
+
+# method -> (iteration policy, information regime for M, predicate ordering rule)
+V3_METHODS: dict[str, tuple[str, str, str]] = {
+    "standard_grover": ("standard", "oracle", "standard"),
+    "standard_grover_exact": ("exact", "oracle", "standard"),
+    "standard_grover_retry": ("retry", "oracle", "standard"),
+    "standard_grover-indepM": ("standard", "independence", "standard"),
+    "standard_grover_exact-indepM": ("exact", "independence", "standard"),
+    "standard_grover_retry-indepM": ("retry", "independence", "standard"),
+    "random_order_grover": ("standard", "oracle", "random"),
+    "rarity_only_grover": ("standard", "oracle", "rarity"),
+    "gate_cost_only_grover": ("standard", "oracle", "cost"),
+    "CARE-QSearch-oracle-M": ("standard", "oracle", "care"),
+    "CARE-QSearch-adaptive": ("bbht", "unknown", "care"),
+    "CARE-Fuse": ("fuse", "independence", "care_fuse"),
+    "CARE-Fuse-95": ("fuse95", "independence", "care_fuse"),
+    "CARE-Fuse-oracleM": ("fuse", "oracle", "care_fuse"),
+    "CARE-Fuse-95-oracleM": ("fuse95", "oracle", "care_fuse"),
+}
+V3_ORDERINGS = ["standard", "random", "rarity", "cost", "care", "care_fuse"]
+V3_FUSE_MIN_SUCCESS = 0.50
+V3_FUSE95_FRACTION = 0.95
+V3_P_FLOOR = 1e-12
+
+
+def independence_estimate(N: int, prevalences: list[float]) -> tuple[float, int]:
+    """M_hat = clip(round(N * prod_j s_j), 1, N - 1); returns (unrounded value, M_hat)."""
+    raw = float(N) * float(math.prod(float(s) for s in prevalences))
+    return raw, max(1, min(N - 1, int(round(raw))))
+
+
+def plan_iterations_v3(policy: str, N: int, M_plan: int, cost_per_iteration: float, n_qubits: int) -> dict:
+    """Iteration count chosen from the planner's marked count M_plan (true M or an estimate).
+
+    standard and retry: k_std = floor(pi/4 sqrt(N/M)); exact: k_opt = round(pi/(4 theta) - 1/2);
+    fuse: argmax_k P_k / C_total(k) subject to P_k >= 0.5 (minimum predicted ECS);
+    fuse95: min_k C_total(k) subject to P_k >= 0.95 P_{k_std}. P_k is the ideal
+    P_k(M_plan, N) and C_total(k) = k C_it + 2n.
+    """
+    def cost(k: int) -> float:
+        return total_circuit_cost(k, cost_per_iteration, n_qubits)
+
+    def prob(k: int) -> float:
+        return grover_success_probability(N, M_plan, k)
+
+    if policy in {"standard", "retry"}:
+        k = optimal_iterations(N, M_plan)
+        rule = "k_std = floor(pi/4 sqrt(N/M))"
+    elif policy == "exact":
+        k = exact_iterations(N, M_plan)
+        rule = "k_opt = round(pi/(4 theta) - 1/2)"
+    elif policy == "fuse":
+        max_k = max(1, int(math.ceil(math.pi / 2.0 * math.sqrt(N / M_plan))))
+        scored = [(prob(k) / max(cost(k), 1e-12), prob(k), -cost(k), k) for k in range(max_k + 1)]
+        feasible = [r for r in scored if r[1] >= V3_FUSE_MIN_SUCCESS]
+        k = max(feasible or scored)[3]
+        rule = "Fuse: argmax P_k/C_total(k) s.t. P_k >= 0.5"
+    elif policy == "fuse95":
+        k_std = optimal_iterations(N, M_plan)
+        target = float(np.clip(V3_FUSE95_FRACTION * prob(k_std), 0.0, 1.0))
+        max_k = max(k_std, int(math.ceil(math.pi / 2.0 * math.sqrt(N / M_plan))))
+        cands = [(cost(k), -prob(k), -(prob(k) / max(cost(k), 1e-12)), k) for k in range(max_k + 1)]
+        feasible = [r for r in cands if -r[1] >= target]
+        k = min(feasible or cands)[3]
+        rule = "Fuse-95: min C_total(k) s.t. P_k >= 0.95 P_k_std"
+    else:
+        raise ValueError(f"Unknown v3 iteration policy: {policy}")
+    return {"k": int(k), "predicted_success": float(prob(k)), "iteration_policy": rule}
+
+
+def run_grover_method_v3(method: str, ctx: dict, noise: dict[str, float]) -> dict:
+    """Analytic v3 result of one quantum method on one cell and setting.
+
+    ``ctx`` describes the cell under one missing-data setting: N, M_marked (records the
+    oracle marks), M_true_marked (true matches among them), M_true (true matches on the
+    complete data), M_hat (independence estimate), resources (compiled per-iteration
+    counts from oracle.compiled_iteration_resources), orders (predicate-order labels by
+    ordering rule) and bbht_seed. Success is the probability that the measured record
+    is a true match; noise is global depolarising per iteration plus readout error.
+    """
+    policy, regime, ordering = V3_METHODS[method]
+    res = ctx["resources"]
+    N = int(ctx["N"])
+    n = int(res["index_qubits"])
+    m = int(ctx["M_marked"])
+    t_in = int(ctx["M_true_marked"])
+    m_true = int(ctx["M_true"])
+    p2 = float(noise.get("two_qubit_depolarizing", 0.0))
+    p1_raw = noise.get("one_qubit_depolarizing")
+    p1 = p2 / 10.0 if p1_raw is None else float(p1_raw)
+    pro = float(noise.get("readout", 0.0))
+    cost_it = float(res["cost_per_iteration"])
+    cx_it = float(res["cx_per_iteration"])
+    depth_it = float(res["depth_per_iteration"])
+    lam = iteration_survival(cx_it, float(res["oneq_per_iteration"]), p2, p1)
+    nan, inf = float("nan"), float("inf")
+    row = {
+        "policy": policy,
+        "info_regime": regime,
+        "predicate_order": ctx["orders"][ordering],
+        "noise_p2": p2,
+        "noise_p1": p1,
+        "noise_readout": pro,
+        "lambda_iteration": lam,
+        "index_qubits": n,
+        "oracle_cx": res["oracle_cx"],
+        "oracle_depth": res["oracle_depth"],
+        "oracle_oneq": res["oracle_oneq"],
+        "diffusion_cx": res["diffusion_cx"],
+        "diffusion_depth": res["diffusion_depth"],
+        "diffusion_oneq": res["diffusion_oneq"],
+        "cost_oracle": res["cost_oracle"],
+        "cost_diffusion": res["cost_diffusion"],
+        "cost_per_iteration": cost_it,
+        "resource_source": res["resource_source"],
+        "adaptive_schedule": "",
+    }
+    if regime == "oracle":
+        M_plan = m
+    elif regime == "independence":
+        M_plan = int(ctx["M_hat"])
+    else:
+        M_plan = None
+    row["estimated_M"] = M_plan if M_plan is not None else ""
+    if m <= 0:
+        # The oracle marks nothing (strict policy after missingness): the cell is excluded.
+        row.update({
+            "excluded_zero_match": True, "grover_iterations": nan, "predicted_success": nan,
+            "ideal_success_true_M": nan, "success_probability": nan, "success_per_execution": nan,
+            "total_resource_cost": nan, "total_cx": nan, "total_depth": nan, "circuit_depth": nan,
+            "ECS": nan, "RAQC": nan, "resource_utility": nan, "expected_oracle_calls": nan,
+            "expected_circuit_runs": nan, "iteration_policy": "excluded: oracle marks no record",
+        })
+        return row
+    row["excluded_zero_match"] = False
+
+    def p_real(k: int) -> float:
+        return noisy_true_hit_probability(N, n, m, t_in, k, lam, pro, M_true=m_true)
+
+    def p_ideal(k: int) -> float:
+        return ideal_true_hit_probability(N, m, t_in, k, M_true=m_true)
+
+    if policy == "bbht":
+        schedule = bbht_schedule(N, seed=int(ctx["bbht_seed"]))
+        probs = [p_real(k) for k in schedule]
+        ideal = [p_ideal(k) for k in schedule]
+        costs = [total_circuit_cost(k, cost_it, n) for k in schedule]
+        expected_cost, p_pass, ecs = schedule_expected_cost(costs, probs)
+        p_pass_ideal = 1.0 - float(np.prod([1.0 - p for p in ideal]))
+        exp_k = schedule_expected_sum([float(k) for k in schedule], probs)
+        exp_rounds = schedule_expected_sum([1.0] * len(schedule), probs)
+        ok = p_pass > V3_P_FLOOR
+        row.update({
+            "grover_iterations": exp_k,
+            "adaptive_schedule": "|".join(map(str, schedule)),
+            "predicted_success": nan,
+            "ideal_success_true_M": p_pass_ideal,
+            "success_probability": p_pass,
+            "success_per_execution": p_pass,
+            "total_resource_cost": expected_cost,
+            "total_cx": schedule_expected_sum([k * cx_it for k in schedule], probs),
+            "total_depth": schedule_expected_sum([k * depth_it + 2.0 for k in schedule], probs),
+            "circuit_depth": max(k * depth_it + 2.0 for k in schedule),
+            "ECS": ecs,
+            "expected_oracle_calls": exp_k / p_pass if ok else inf,
+            "expected_circuit_runs": exp_rounds / p_pass if ok else inf,
+            "iteration_policy": "BBHT schedule (u x1.2 up to ceil(sqrt N), <= 8 rounds), stop at the first verified hit, restart after a failed pass",
+        })
+    else:
+        plan = plan_iterations_v3(policy, N, M_plan, cost_it, n)
+        k = plan["k"]
+        p = p_real(k)
+        p0 = p_ideal(k)
+        c = total_circuit_cost(k, cost_it, n)
+        ecs = expected_cost_to_success(c, p, floor=V3_P_FLOOR)
+        depth = k * depth_it + 2.0
+        ok = p > V3_P_FLOOR
+        runs = 1.0 / p if ok else inf
+        row.update({
+            "grover_iterations": k,
+            "predicted_success": plan["predicted_success"],
+            "success_per_execution": p,
+            "circuit_depth": depth,
+            "ECS": ecs,
+            "expected_oracle_calls": k * runs if k else 0.0,
+            "expected_circuit_runs": runs,
+        })
+        if policy == "retry":
+            row.update({
+                "ideal_success_true_M": 1.0 if p0 > V3_P_FLOOR else 0.0,
+                "success_probability": 1.0 if ok else 0.0,
+                "total_resource_cost": ecs,
+                "total_cx": k * cx_it * runs if k else 0.0,
+                "total_depth": depth * runs,
+                "iteration_policy": plan["iteration_policy"] + ", repeated until a verified hit",
+            })
+        else:
+            row.update({
+                "ideal_success_true_M": p0,
+                "success_probability": p,
+                "total_resource_cost": c,
+                "total_cx": k * cx_it,
+                "total_depth": depth,
+                "iteration_policy": plan["iteration_policy"],
+            })
+    s = float(row["success_probability"])
+    c_tot = float(row["total_resource_cost"])
+    row["RAQC"] = c_tot / s if s > V3_P_FLOOR else inf
+    row["resource_utility"] = s / c_tot if c_tot > 0 and math.isfinite(c_tot) else 0.0
+    return row

@@ -88,6 +88,44 @@ def qiskit_oracle_resources(N: int, marked: set[int], conditions: list[Condition
     }
 
 
+def compiled_iteration_resources(conditions: list[Condition], N: int, alpha_2q: float = 10.0) -> dict:
+    """Compiled gate counts of one Grover iteration (v3 profile, model A).
+
+    Oracle: src.circuits.attribute_oracle_counts(conditions), i.e. one reversible
+    comparator per predicate on a loaded attribute register (compute and uncompute) plus
+    the flag marking; loading the attribute values (QRAM) is not counted. The count is a
+    sum over predicates, so the predicate order does not change it. Diffusion:
+    src.circuits.diffusion_counts(n, idle=K) on the n index qubits with the K flag qubits
+    idle. Weighted cost C = n1q + alpha * CX; depth is reported separately.
+    """
+    from . import circuits  # imports Qiskit; only the v3 profile needs it
+
+    n_qubits = int(round(math.log2(N)))
+    K = len(conditions)
+    orc = circuits.attribute_oracle_counts(conditions)
+    dif = circuits.diffusion_counts(n_qubits, idle=K)
+    cost_oracle = float(orc["oneq"] + alpha_2q * orc["cx"])
+    cost_diff = float(dif["oneq"] + alpha_2q * dif["cx"])
+    return {
+        "index_qubits": n_qubits,
+        "K": K,
+        "alpha": float(alpha_2q),
+        "oracle_cx": int(orc["cx"]),
+        "oracle_depth": int(orc["depth"]),
+        "oracle_oneq": int(orc["oneq"]),
+        "diffusion_cx": int(dif["cx"]),
+        "diffusion_depth": int(dif["depth"]),
+        "diffusion_oneq": int(dif["oneq"]),
+        "cx_per_iteration": int(orc["cx"] + dif["cx"]),
+        "oneq_per_iteration": int(orc["oneq"] + dif["oneq"]),
+        "depth_per_iteration": int(orc["depth"] + dif["depth"]),
+        "cost_oracle": cost_oracle,
+        "cost_diffusion": cost_diff,
+        "cost_per_iteration": cost_oracle + cost_diff,
+        "resource_source": "qiskit_compiled_model_A",
+    }
+
+
 def build_compiled_predicate_oracle(df: pd.DataFrame, conditions: list[Condition], alpha_2q: float, order_factor: float = 1.0, missing_policy: str = "strict") -> dict:
     start = time.perf_counter()
     marked = marked_indices(df, conditions, missing_policy=missing_policy)

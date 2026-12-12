@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import argparse
+import csv
+import glob as globmod
 import hashlib
 import json
 import logging
 import math
 import os
+import re
+import shutil
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 
@@ -15,21 +20,23 @@ import numpy as np
 import pandas as pd
 
 from .classical_search import run_classical_selective, run_classical_sequential, run_classical_sqlite_indexed, run_classical_vectorised
-from .config import ExperimentConfig, FEATURES, OUTPUT
+from .config import ExperimentConfig, FEATURES, NO_MISSING_POLICY, OUTPUT, OUTPUT_DIRS, OUTPUT_LEGACY, PROFILES
 from .data_loader import dataset_summary, load_all
-from .grover import run_grover_method
+from .grover import V3_METHODS, V3_ORDERINGS, _stable_seed_offset, independence_estimate, run_grover_method, run_grover_method_v3
 from .metrics import grover_success_probability, optimal_iterations
-from .oracle import marked_indices
+from .oracle import compiled_iteration_resources, marked_indices
 from .plotting import generate_figures
-from .query_generator import condition_scores, evaluate_query, generate_queries_for_dataset, parse_conditions
+from .query_generator import condition_scores, evaluate_condition, evaluate_query, generate_queries_for_dataset, order_conditions, parse_conditions
 from .statistics import aggregate_results, paired_tests
 from .tables import write_tables
-from .utils import append_row, read_csv_or_empty, setup_logging, setup_output, write_environment, write_json
+from .utils import append_row, clean_csv_value, read_csv_or_empty, setup_logging, setup_output, write_environment, write_json
 
 
 CLASSICAL_METHODS = ["classical_sequential", "classical_vectorised", "classical_selective", "classical_sqlite_indexed"]
+# Legacy (first-submission) method list, plus the exact-k baseline added for the revision.
 QUANTUM_METHODS = [
     "standard_grover",
+    "standard_grover_exact",
     "random_order_grover",
     "rarity_only_grover",
     "gate_cost_only_grover",
@@ -38,6 +45,8 @@ QUANTUM_METHODS = [
     "CARE-Fuse",
     "CARE-Fuse-95",
 ]
+# v3 method list (policy, information regime and ordering of each: grover.V3_METHODS).
+V3_QUANTUM_METHODS = list(V3_METHODS)
 
 LIST_LIKE_COLUMNS = ["adaptive_schedule", "candidate_trace", "marked_indices"]
 
@@ -54,6 +63,206 @@ RAW_COLUMNS = [
     "RAQC", "oracle_type", "resource_source", "adaptive_schedule", "candidate_trace", "marked_indices",
     "estimated_selectivity", "estimated_M", "resource_utility", "total_resource_cost", "iteration_policy",
 ]
+
+# v3 raw-result columns. The first block is the interface used by the statistics scripts.
+RAW_COLUMNS_V3 = [
+    "experiment_id", "dataset", "query_id", "K", "seed", "N", "M", "method", "shots", "noise_level",
+    "missingness", "missing_policy", "success_probability", "ideal_success_true_M", "grover_iterations",
+    "oracle_cx", "oracle_depth", "oracle_oneq", "total_resource_cost", "total_cx", "ECS", "RAQC",
+    "estimated_M", "info_regime", "excluded_zero_match",
+    "policy", "index_qubits", "target_prevalence", "rarity_bin", "conditions", "predicate_order",
+    "noise_p2", "noise_p1", "noise_readout", "lambda_iteration", "n_missing_values",
+    "M_marked", "M_true_marked", "candidate_set_size", "M_independence_raw",
+    "predicted_success", "success_per_execution", "adaptive_schedule",
+    "diffusion_cx", "diffusion_depth", "diffusion_oneq", "cost_oracle", "cost_diffusion", "cost_per_iteration",
+    "total_depth", "circuit_depth", "resource_utility", "expected_oracle_calls", "expected_circuit_runs",
+    "iteration_policy", "resource_source",
+    "records_inspected", "predicate_evaluations", "search_calls", "precision", "recall", "F1", "TP", "FP", "FN",
+    "false_negative_rate", "runtime",
+]
+
+# Columns that hold wall-clock timings (they differ between otherwise identical runs).
+TIMING_COLUMNS = ["runtime", "oracle_construction_time", "transpilation_time"]
+
+# Sub-directories that a benchmark run regenerates. ``--force`` removes only these, so
+# reference copies, shard results and the separately produced qiskit_validation folder survive.
+GENERATED_DIRS = [
+    "configs", "data_summary", "queries", "raw_results", "aggregated_results", "statistical_tests",
+    "tables", "figures", "circuits", "logs", "predictions", "reproducibility", "manuscript_summary",
+]
+SHARD_DIR_RE = re.compile(r"^shard_(\d+)_of_(\d+)$")
+SHARD_DONE = "SHARD_DONE.json"
+QISKIT_WORKBOOK = Path("qiskit_validation") / "qiskit_smallN_validation.xlsx"
+FIRST_SUBMISSION_COPY = OUTPUT_LEGACY / "reference" / "first_submission_output"
+
+
+# ---------------------------------------------------------------------------
+# Output directory, sharding and merging helpers (both profiles)
+# ---------------------------------------------------------------------------
+
+def default_output_dir(profile: str, mode: str) -> Path:
+    """output/ for v3 and output_legacy/ for legacy; smoke runs go to a 'smoke' sub-folder."""
+    base = OUTPUT if profile == "v3" else OUTPUT_LEGACY
+    return base / "smoke" if mode == "smoke" else base
+
+
+def setup_output_dir(out: Path, profile: str = "legacy") -> None:
+    """Same layout as utils.setup_output, for an arbitrary output directory."""
+    if profile == "legacy":
+        for legacy in ["figures/pdf", "tables/latex", "tables/csv"]:
+            path = out / legacy
+            if path.exists():
+                shutil.rmtree(path)
+    circuits = out / "circuits"
+    if circuits.exists():
+        for pdf in circuits.glob("*.pdf"):
+            pdf.unlink()
+    for d in OUTPUT_DIRS:
+        if d == "qiskit_validation" and profile == "v3":
+            continue
+        (out / d).mkdir(parents=True, exist_ok=True)
+
+
+def setup_logging_dir(out: Path, profile: str = "legacy") -> None:
+    setup_output_dir(out, profile)
+    root = logging.getLogger()
+    for handler in list(root.handlers):
+        root.removeHandler(handler)
+    logging.basicConfig(
+        filename=out / "logs" / "experiment.log",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+
+
+def clean_generated_outputs(out: Path) -> None:
+    for d in GENERATED_DIRS:
+        path = out / d
+        if path.exists():
+            shutil.rmtree(path)
+
+
+def parse_shard(spec: str | None) -> tuple[int, int] | None:
+    """'i/n' -> (i, n). Falls back to the SHARD_I / SHARD_N environment variables."""
+    if spec is None and os.environ.get("SHARD_N"):
+        spec = f"{os.environ.get('SHARD_I', '0')}/{os.environ['SHARD_N']}"
+    if spec is None:
+        return None
+    try:
+        i_str, n_str = spec.split("/")
+        i, n = int(i_str), int(n_str)
+    except ValueError as exc:
+        raise ValueError(f"--shard must look like i/n, got {spec!r}") from exc
+    if n < 1 or not 0 <= i < n:
+        raise ValueError(f"--shard needs 0 <= i < n, got {spec!r}")
+    return i, n
+
+
+def shard_dir(out: Path, shard: tuple[int, int]) -> Path:
+    return out / "shards" / f"shard_{shard[0]}_of_{shard[1]}"
+
+
+def in_shard(query_position: int, shard: tuple[int, int] | None) -> bool:
+    """Queries are dealt to shards round-robin by their position in the query table."""
+    return shard is None or query_position % shard[1] == shard[0]
+
+
+def completed_shard_dirs(out: Path) -> list[Path]:
+    """All shard directories of one complete sharded run, in shard order."""
+    root = out / "shards"
+    found: dict[int, dict[int, Path]] = {}
+    for d in sorted(root.glob("shard_*_of_*")) if root.exists() else []:
+        m = SHARD_DIR_RE.match(d.name)
+        if m and d.is_dir():
+            found.setdefault(int(m.group(2)), {})[int(m.group(1))] = d
+    if not found:
+        raise RuntimeError(f"No shard results under {root}")
+    if len(found) > 1:
+        raise RuntimeError(f"Shard directories from different shard counts {sorted(found)} under {root}; remove stale ones")
+    n, dirs = next(iter(found.items()))
+    missing = [i for i in range(n) if i not in dirs]
+    if missing:
+        raise RuntimeError(f"Missing shards {missing} of {n} under {root}")
+    unfinished = [str(dirs[i]) for i in range(n) if not (dirs[i] / SHARD_DONE).exists()]
+    if unfinished:
+        raise RuntimeError(f"Shards without a completion marker: {unfinished}")
+    return [dirs[i] for i in range(n)]
+
+
+def concat_csv_files(paths: list[Path], dest: Path, order_column: str | None = None, order: dict[str, int] | None = None) -> int:
+    """Concatenate CSV files with identical headers, text unchanged.
+
+    With ``order_column`` the rows are stably sorted by ``order[value]``; because every query
+    lives in exactly one shard, sorting by query position restores the unsharded row order.
+    """
+    header: list[str] | None = None
+    rows: list[list[str]] = []
+    for p in paths:
+        if not p.exists() or p.stat().st_size == 0:
+            continue
+        with p.open("r", newline="", encoding="utf-8") as f:
+            reader = csv.reader(f)
+            h = next(reader)
+            if header is None:
+                header = h
+            elif h != header:
+                raise RuntimeError(f"Header of {p} differs from the first shard")
+            rows.extend(reader)
+    if dest.exists():
+        dest.unlink()
+    if header is None:
+        return 0
+    if order_column is not None and order is not None:
+        col = header.index(order_column)
+        rows.sort(key=lambda r: order.get(r[col], len(order)))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(header)
+        writer.writerows(rows)
+    return len(rows)
+
+
+def merge_shards(out: Path, queries: pd.DataFrame) -> dict:
+    """Concatenate the raw results of all shards into out/raw_results (unsharded row order)."""
+    dirs = completed_shard_dirs(out)
+    order = {str(qid): i for i, qid in enumerate(queries["query_id"].astype(str))}
+    counts = {
+        "raw_results": concat_csv_files([d / "raw_results" / "raw_results.csv" for d in dirs], out / "raw_results" / "raw_results.csv", "query_id", order),
+        "failed_runs": concat_csv_files([d / "raw_results" / "failed_runs.csv" for d in dirs], out / "raw_results" / "failed_runs.csv", "query_id", order),
+        "subsets": concat_csv_files([d / "reproducibility" / "subsets.csv" for d in dirs], out / "reproducibility" / "subsets.csv", "query_id", order),
+    }
+    info = {"shards": [str(d.relative_to(out)) for d in dirs], "rows": counts,
+            "markers": [json.loads((d / SHARD_DONE).read_text(encoding="utf-8")) for d in dirs]}
+    write_json(out / "reproducibility" / "shard_merge.json", info)
+    return info
+
+
+class BufferedRowWriter:
+    """Appends dict rows to a CSV exactly as utils.append_row does, but in batches."""
+
+    def __init__(self, path: Path, fieldnames: list[str], batch: int = 500):
+        self.path = path
+        self.fieldnames = fieldnames
+        self.batch = batch
+        self.rows: list[dict] = []
+
+    def add(self, row: dict) -> None:
+        self.rows.append({k: clean_csv_value(v) for k, v in row.items()})
+        if len(self.rows) >= self.batch:
+            self.flush()
+
+    def flush(self) -> None:
+        if not self.rows:
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        exists = self.path.exists()
+        with self.path.open("a", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=self.fieldnames, extrasaction="ignore")
+            if not exists:
+                writer.writeheader()
+            writer.writerows(self.rows)
+        self.rows = []
 
 
 def experiment_id(row: dict) -> str:
@@ -233,94 +442,167 @@ def evaluate_one(base: dict, df_sub: pd.DataFrame, conditions, true_indices: set
     return row
 
 
-def generate_and_save_queries(datasets: dict[str, pd.DataFrame], cfg: ExperimentConfig) -> pd.DataFrame:
+def generate_and_save_queries(datasets: dict[str, pd.DataFrame], cfg: ExperimentConfig, out_dir: Path | None = None) -> pd.DataFrame:
     frames = []
     for name, df in datasets.items():
         qdf, _ = generate_queries_for_dataset(name, df, cfg.max_queries_per_dataset, cfg.alpha_2q, cfg.epsilon)
         frames.append(qdf)
     from .query_generator import save_queries
 
-    return save_queries(frames, OUTPUT / "queries")
+    return save_queries(frames, out_dir if out_dir is not None else OUTPUT / "queries")
 
 
-def run_pipeline(mode: str, force: bool = False) -> dict:
+# ---------------------------------------------------------------------------
+# Entry point shared by both profiles
+# ---------------------------------------------------------------------------
+
+def run_pipeline(
+    mode: str,
+    force: bool = False,
+    profile: str = "legacy",
+    output_dir: str | Path | None = None,
+    shard: tuple[int, int] | None = None,
+    merge: bool = False,
+    compare_with: list[str] | None = None,
+) -> dict:
+    """Run the benchmark. ``profile='legacy'`` is the first-submission pipeline (default for
+    importers); run_all.py passes ``profile='v3'`` unless told otherwise."""
+    if profile not in PROFILES:
+        raise ValueError(f"Unknown profile {profile!r}; choose from {PROFILES}")
+    if shard is not None and merge:
+        raise ValueError("--shard and --merge cannot be combined")
     if mode == "qiskit-validation":
-        setup_output()
-        if os.environ.get("CARE_QISKIT_VALIDATION_CHILD") == "1":
-            from .qiskit_validation import run_qiskit_validation
+        return run_qiskit_validation_mode(Path(output_dir) if output_dir else default_output_dir("legacy", mode))
+    out = Path(output_dir) if output_dir else default_output_dir(profile, mode)
+    if profile == "legacy":
+        summary = run_legacy_pipeline(mode, force, out, shard, merge)
+    else:
+        summary = run_v3_pipeline(mode, force, out, shard, merge)
+    if compare_with:
+        target = shard_dir(out, shard) if shard else out
+        summary["comparison"] = compare_raw_with_reference(target / "raw_results" / "raw_results.csv", compare_with, target / "reproducibility" / "reproduction_check.json")
+    return summary
 
-            return run_qiskit_validation(OUTPUT)
-        env = os.environ.copy()
-        env["CARE_QISKIT_VALIDATION_CHILD"] = "1"
-        env["CARE_USE_QISKIT"] = "1"
-        env.setdefault("MPLCONFIGDIR", "/private/tmp/mplconfig")
-        proc = subprocess.run(
-            [sys.executable, "run_all.py", "--mode", "qiskit-validation"],
-            cwd=OUTPUT.parent,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
+
+def run_qiskit_validation_mode(out: Path) -> dict:
+    """First-submission small-N Qiskit check (legacy only); runs in a child process."""
+    out.mkdir(parents=True, exist_ok=True)
+    if os.environ.get("CARE_QISKIT_VALIDATION_CHILD") == "1":
+        from .qiskit_validation import run_qiskit_validation
+
+        return run_qiskit_validation(out)
+    env = os.environ.copy()
+    env["CARE_QISKIT_VALIDATION_CHILD"] = "1"
+    env["CARE_USE_QISKIT"] = "1"
+    env.setdefault("MPLCONFIGDIR", str(out / "logs" / "mplconfig"))
+    proc = subprocess.run(
+        [sys.executable, "run_all.py", "--mode", "qiskit-validation", "--profile", "legacy", "--output-dir", str(out)],
+        cwd=OUTPUT.parent,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    validation_dir = out / "qiskit_validation"
+    validation_dir.mkdir(parents=True, exist_ok=True)
+    (validation_dir / "qiskit_validation_process_stdout.txt").write_text(proc.stdout, encoding="utf-8")
+    (validation_dir / "qiskit_validation_process_stderr.txt").write_text(proc.stderr, encoding="utf-8")
+    workbook = validation_dir / "qiskit_smallN_validation.xlsx"
+    if not workbook.exists():
+        raise RuntimeError(
+            "Qiskit validation did not produce a workbook. "
+            f"Child exit code: {proc.returncode}. See {validation_dir} logs."
         )
-        validation_dir = OUTPUT / "qiskit_validation"
-        validation_dir.mkdir(parents=True, exist_ok=True)
-        (validation_dir / "qiskit_validation_process_stdout.txt").write_text(proc.stdout, encoding="utf-8")
-        (validation_dir / "qiskit_validation_process_stderr.txt").write_text(proc.stderr, encoding="utf-8")
-        workbook = validation_dir / "qiskit_smallN_validation.xlsx"
-        if not workbook.exists():
-            raise RuntimeError(
-                "Qiskit validation did not produce a workbook. "
-                f"Child exit code: {proc.returncode}. See {validation_dir} logs."
-            )
-        try:
-            summary_df = pd.read_excel(workbook, sheet_name="summary")
-            validated_cases = int(summary_df["validated_cases"].sum()) if "validated_cases" in summary_df else 0
-        except Exception:
-            validated_cases = 0
-        return {
-            "validated_cases": validated_cases,
-            "child_process_exit_code": proc.returncode,
-            "note": (
-                "Workbook produced. Nonzero child exit code usually indicates a Qiskit/Python shutdown segfault; "
-                "the validation artifact is still available."
-            ) if proc.returncode else "Workbook produced.",
-            "output": str(workbook),
-        }
-    cfg = ExperimentConfig(mode=mode)
-    if force and mode not in {"analysis-only", "plots-only"} and OUTPUT.exists():
-        import shutil
+    try:
+        summary_df = pd.read_excel(workbook, sheet_name="summary")
+        validated_cases = int(summary_df["validated_cases"].sum()) if "validated_cases" in summary_df else 0
+    except Exception:
+        validated_cases = 0
+    return {
+        "validated_cases": validated_cases,
+        "child_process_exit_code": proc.returncode,
+        "note": (
+            "Workbook produced. Nonzero child exit code usually indicates a Qiskit/Python shutdown segfault; "
+            "the validation artifact is still available."
+        ) if proc.returncode else "Workbook produced.",
+        "output": str(workbook),
+    }
 
-        shutil.rmtree(OUTPUT)
-    setup_output()
-    setup_logging()
-    write_json(OUTPUT / "configs" / "config.json", cfg.to_dict())
-    write_json(OUTPUT / "reproducibility" / "seeds.json", cfg.seeds)
-    write_environment()
+
+def _common_setup(cfg: ExperimentConfig, target: Path, force: bool, analysis_only: bool):
+    if force and not analysis_only:
+        clean_generated_outputs(target)
+    setup_logging_dir(target, cfg.profile)
+    write_json(target / "configs" / "config.json", cfg.to_dict())
+    write_json(target / "reproducibility" / "seeds.json", cfg.seeds)
+    write_environment(target)
     datasets = load_all()
     ds_summary = dataset_summary(datasets)
-    ds_summary.to_csv(OUTPUT / "data_summary" / "dataset_characteristics.csv", index=False)
-
-    queries_path = OUTPUT / "queries" / "generated_queries.csv"
-    if queries_path.exists() and mode in {"analysis-only", "plots-only"}:
+    ds_summary.to_csv(target / "data_summary" / "dataset_characteristics.csv", index=False)
+    queries_path = target / "queries" / "generated_queries.csv"
+    if queries_path.exists() and cfg.mode in {"analysis-only", "plots-only"}:
         queries = pd.read_csv(queries_path)
     else:
-        queries = generate_and_save_queries(datasets, cfg)
+        queries = generate_and_save_queries(datasets, cfg, target / "queries")
     run_sanity_tests(datasets, queries, cfg)
+    return datasets, ds_summary, queries
 
-    raw_path = OUTPUT / "raw_results" / "raw_results.csv"
-    failed_path = OUTPUT / "raw_results" / "failed_runs.csv"
+
+def _write_shard_marker(target: Path, profile: str, mode: str, shard: tuple[int, int], raw_path: Path, started: float) -> dict:
+    rows, queries = 0, set()
+    if raw_path.exists() and raw_path.stat().st_size:
+        qcol = _csv_header(raw_path).index("query_id")
+        for r in _csv_rows([raw_path]):
+            rows += 1
+            queries.add(r[qcol])
+    info = {
+        "profile": profile,
+        "mode": mode,
+        "shard": f"{shard[0]}/{shard[1]}",
+        "rows": rows,
+        "queries": sorted(queries),
+        "seconds": round(time.time() - started, 1),
+    }
+    write_json(target / SHARD_DONE, info)
+    return info
+
+
+# ---------------------------------------------------------------------------
+# Legacy profile: first-submission pipeline (plus exact-k and sharding)
+# ---------------------------------------------------------------------------
+
+def ensure_legacy_qiskit_workbook(out: Path) -> None:
+    """The legacy analysis reads the first-submission small-N Qiskit workbook; copy it if absent."""
+    dest = out / QISKIT_WORKBOOK
+    src = FIRST_SUBMISSION_COPY / QISKIT_WORKBOOK
+    if not dest.exists() and src.exists():
+        shutil.copytree(src.parent, dest.parent, dirs_exist_ok=True)
+
+
+def run_legacy_pipeline(mode: str, force: bool, out: Path, shard: tuple[int, int] | None, merge: bool) -> dict:
+    started = time.time()
+    cfg = ExperimentConfig(mode=mode, profile="legacy")
+    analysis_only = mode in {"analysis-only", "plots-only"} or merge
+    target = shard_dir(out, shard) if shard else out
+    datasets, ds_summary, queries = _common_setup(cfg, target, force, analysis_only)
+    raw_path = target / "raw_results" / "raw_results.csv"
+    failed_path = target / "raw_results" / "failed_runs.csv"
+    if merge:
+        merge_shards(out, queries)
     completed = set()
-    if raw_path.exists() and not force:
+    if raw_path.exists() and not force and not analysis_only:
         old = read_csv_or_empty(raw_path)
         if "experiment_id" in old:
             completed = set(old["experiment_id"].astype(str))
-    if force and raw_path.exists() and mode not in {"analysis-only", "plots-only"}:
+    if force and raw_path.exists() and not analysis_only:
         raw_path.unlink()
-    if force and failed_path.exists() and mode not in {"analysis-only", "plots-only"}:
+    if force and failed_path.exists() and not analysis_only:
         failed_path.unlink()
 
-    if mode not in {"analysis-only", "plots-only"}:
-        for _, q in queries.iterrows():
+    if not analysis_only:
+        for qpos, (_, q) in enumerate(queries.iterrows()):
+            if not in_shard(qpos, shard):
+                continue
             dataset = q["dataset"]
             full_df = datasets[dataset]
             conditions = parse_conditions(q["conditions_json"])
@@ -343,7 +625,7 @@ def run_pipeline(mode: str, force: bool = False) -> dict:
                         "query_id": q["query_id"],
                         "subset_original_patient_indices": sub["original_patient_index"].tolist(),
                     }
-                    append_row(OUTPUT / "reproducibility" / "subsets.csv", subset_record)
+                    append_row(target / "reproducibility" / "subsets.csv", subset_record)
                     for missingness in cfg.missingness_levels:
                         for missing_policy in ["strict", "candidate-preserving"]:
                             df_miss = apply_missingness(sub, conditions, missingness, seed, dataset)
@@ -399,6 +681,9 @@ def run_pipeline(mode: str, force: bool = False) -> dict:
                                             append_row(failed_path, fail)
                                             logging.exception("Failed quantum run")
 
+    if shard is not None:
+        return _write_shard_marker(target, "legacy", mode, shard, raw_path, started)
+
     raw = read_csv_or_empty(raw_path)
     if raw.empty:
         raise RuntimeError("No raw results available for analysis")
@@ -409,16 +694,283 @@ def run_pipeline(mode: str, force: bool = False) -> dict:
             raw[c] = raw[c].fillna("")
     agg = aggregate_results(raw)
     stats = paired_tests(raw)
-    agg.to_csv(OUTPUT / "aggregated_results" / "aggregated_results.csv", index=False)
-    stats.to_csv(OUTPUT / "statistical_tests" / "paired_tests.csv", index=False)
-    write_tables(raw, agg, queries, ds_summary, OUTPUT)
+    agg.to_csv(target / "aggregated_results" / "aggregated_results.csv", index=False)
+    stats.to_csv(target / "statistical_tests" / "paired_tests.csv", index=False)
+    if mode == "full":
+        ensure_legacy_qiskit_workbook(target)
+    write_tables(raw, agg, queries, ds_summary, target)
     if mode != "analysis-only":
-        generate_figures(raw, agg, queries, OUTPUT)
-    save_circuit_examples(OUTPUT)
-    write_summaries(raw, agg, stats, OUTPUT)
-    validate_outputs(raw, queries, OUTPUT)
-    return terminal_summary(raw, stats)
+        generate_figures(raw, agg, queries, target)
+    save_circuit_examples(target)
+    write_summaries(raw, agg, stats, target)
+    validate_outputs(raw, queries, target)
+    return terminal_summary(raw, stats, target)
 
+
+def _csv_header(path: Path) -> list[str]:
+    with Path(path).open("r", newline="", encoding="utf-8") as f:
+        return next(csv.reader(f))
+
+
+def _csv_rows(paths: list[Path]):
+    for p in paths:
+        with Path(p).open("r", newline="", encoding="utf-8") as f:
+            reader = csv.reader(f)
+            next(reader)
+            yield from reader
+
+
+def compare_raw_with_reference(raw_path: Path, references: list[str], report_path: Path) -> dict:
+    """Row-by-row text comparison of raw results with reference files, timing columns dropped.
+
+    ``references`` are paths or glob patterns whose rows are concatenated in the given order.
+    The files are streamed (low memory). If the rows do not match position by position they
+    are matched by experiment_id.
+    """
+    from itertools import zip_longest
+
+    ref_paths: list[Path] = []
+    for item in references:
+        hits = sorted(globmod.glob(item)) if any(ch in item for ch in "*?[") else [item]
+        ref_paths.extend(Path(h) for h in hits)
+    if not ref_paths:
+        raise FileNotFoundError(f"No reference files match {references}")
+    h_new = _csv_header(raw_path)
+    h_ref = _csv_header(ref_paths[0])
+    for p in ref_paths[1:]:
+        if _csv_header(p) != h_ref:
+            raise RuntimeError(f"Reference header of {p} differs from {ref_paths[0]}")
+    keep_new = [i for i, c in enumerate(h_new) if c not in TIMING_COLUMNS]
+    keep_ref = [i for i, c in enumerate(h_ref) if c not in TIMING_COLUMNS]
+    cols = [h_new[i] for i in keep_new]
+    report: dict = {
+        "raw_results": str(raw_path),
+        "references": [str(p) for p in ref_paths],
+        "timing_columns_dropped": [c for c in TIMING_COLUMNS if c in h_new or c in h_ref],
+        "same_columns": cols == [h_ref[i] for i in keep_ref],
+    }
+    n_new = n_ref = diff_rows = 0
+    col_diffs: dict[str, int] = {}
+    examples: list[dict] = []
+    for a, b in zip_longest(_csv_rows([raw_path]), _csv_rows(ref_paths)):
+        n_new += a is not None
+        n_ref += b is not None
+        if a is None or b is None:
+            continue
+        va = [a[i] for i in keep_new]
+        vb = [b[i] for i in keep_ref]
+        if va != vb:
+            diff_rows += 1
+            bad = [c for c, x, y in zip(cols, va, vb) if x != y]
+            for c in bad:
+                col_diffs[c] = col_diffs.get(c, 0) + 1
+            if len(examples) < 10:
+                examples.append({"row": n_new, "columns": {c: [va[cols.index(c)], vb[cols.index(c)]] for c in bad[:5]}})
+    report.update({"rows_new": n_new, "rows_reference": n_ref, "rows_differing_in_order": diff_rows,
+                   "differences_by_column_in_order": col_diffs, "examples_in_order": examples})
+    report["identical_in_order"] = bool(report["same_columns"] and n_new == n_ref and diff_rows == 0)
+    if not report["identical_in_order"] and "experiment_id" in h_new and "experiment_id" in h_ref:
+        id_new, id_ref = h_new.index("experiment_id"), h_ref.index("experiment_id")
+        ref_map = {b[id_ref]: hash(tuple(b[i] for i in keep_ref)) for b in _csv_rows(ref_paths)}
+        seen = set()
+        only_new = differ = 0
+        for a in _csv_rows([raw_path]):
+            eid = a[id_new]
+            seen.add(eid)
+            h = ref_map.get(eid)
+            if h is None:
+                only_new += 1
+            elif h != hash(tuple(a[i] for i in keep_new)):
+                differ += 1
+        report.update({"ids_only_in_new": only_new, "ids_only_in_reference": len(set(ref_map) - seen),
+                       "rows_differing_by_id": differ})
+        same_by_id = report["same_columns"] and n_new == n_ref and only_new == 0 and differ == 0 and len(set(ref_map) - seen) == 0
+        report["verdict"] = "identical up to row order" if same_by_id else "different"
+    else:
+        report["verdict"] = "identical" if report["identical_in_order"] else "different"
+    write_json(report_path, report)
+    return report
+
+
+# ---------------------------------------------------------------------------
+# v3 profile
+# ---------------------------------------------------------------------------
+
+def _classical_row_v3(base: dict, df_miss: pd.DataFrame, conditions, true_indices: set[int], method: str, cfg: ExperimentConfig) -> dict:
+    if method == "classical_sequential":
+        result = run_classical_sequential(df_miss, conditions, true_indices, cfg.lambda_fn, cfg.lambda_fp)
+    elif method == "classical_vectorised":
+        result = run_classical_vectorised(df_miss, conditions, true_indices, cfg.lambda_fn, cfg.lambda_fp)
+    elif method == "classical_selective":
+        result = run_classical_selective(df_miss, conditions, true_indices, cfg.alpha_2q, cfg.epsilon, cfg.lambda_fn, cfg.lambda_fp)
+    elif method == "classical_sqlite_indexed":
+        result = run_classical_sqlite_indexed(df_miss, conditions, true_indices, cfg.lambda_fn, cfg.lambda_fp)
+    else:
+        raise ValueError(method)
+    row = {**base, **result}
+    row.update({
+        "method": method,
+        "policy": "classical",
+        "info_regime": "",
+        "shots": 0,
+        "noise_level": "clean",
+        "noise_p2": 0.0,
+        "noise_p1": 0.0,
+        "noise_readout": 0.0,
+        "grover_iterations": 0,
+        "estimated_M": "",
+    })
+    row.setdefault("predicate_order", base["conditions"])
+    row["experiment_id"] = experiment_id(row)
+    return row
+
+
+def run_v3_benchmark(cfg: ExperimentConfig, datasets: dict[str, pd.DataFrame], queries: pd.DataFrame, target: Path,
+                     shard: tuple[int, int] | None, force: bool) -> dict:
+    """Evaluate every cell (dataset, query, seed, N) under the v3 one-factor design.
+
+    Noise study: no missing data (policy 'none'), every noise level. Missing-data study:
+    clean, every missingness level > 0, strict and candidate-preserving policies. Classical
+    baselines run once per missingness level (they use strict semantics).
+    """
+    raw_path = target / "raw_results" / "raw_results.csv"
+    failed_path = target / "raw_results" / "failed_runs.csv"
+    completed: set[str] = set()
+    if raw_path.exists() and not force:
+        old = read_csv_or_empty(raw_path)
+        if "experiment_id" in old:
+            completed = set(old["experiment_id"].astype(str))
+    for p in (raw_path, failed_path):
+        if force and p.exists():
+            p.unlink()
+    subsets_path = target / "reproducibility" / "subsets.csv"
+    if subsets_path.exists():
+        subsets_path.unlink()  # rewritten below for every cell of this run
+    writer = BufferedRowWriter(raw_path, RAW_COLUMNS_V3)
+    noise_levels = cfg.noise_levels
+    clean_noise = noise_levels["clean"]
+    t0 = time.time()
+    n_cells = n_rows = n_failed = 0
+    for qpos, (_, q) in enumerate(queries.iterrows()):
+        if not in_shard(qpos, shard):
+            continue
+        dataset = q["dataset"]
+        full_df = datasets[dataset]
+        conditions = parse_conditions(q["conditions_json"])
+        cols = sorted({c.feature for c in conditions})
+        global_matches = marked_indices(full_df, conditions)
+        for seed in cfg.seeds:
+            for N in cfg.ns:
+                if N > len(full_df):
+                    continue
+                required = set(np.random.default_rng(seed + len(q["query_id"])).choice(sorted(global_matches), size=min(len(global_matches), max(1, min(3, N // 8))), replace=False))
+                sub = subset_df(full_df, N, seed + int(q["K"]) * 100, required)
+                if sub is None:
+                    continue
+                true_set = marked_indices(sub, conditions)
+                if len(true_set) <= 0 or len(true_set) >= N:
+                    continue
+                n_cells += 1
+                append_row(target / "reproducibility" / "subsets.csv", {
+                    "dataset": dataset, "seed": seed, "N": N, "query_id": q["query_id"],
+                    "subset_original_patient_indices": sub["original_patient_index"].tolist(),
+                })
+                resources = compiled_iteration_resources(conditions, N, cfg.alpha_2q)
+                cell = {
+                    "dataset": dataset, "query_id": q["query_id"], "K": int(q["K"]), "seed": seed, "N": N,
+                    "M": len(true_set), "index_qubits": resources["index_qubits"],
+                    "target_prevalence": len(true_set) / N, "rarity_bin": q["rarity_bin"], "conditions": q["conditions"],
+                }
+                for missingness in cfg.missingness_levels:
+                    df_miss = apply_missingness(sub, conditions, missingness, seed, dataset)
+                    n_missing = int(df_miss[cols].isna().sum().sum())
+                    strict_marked = marked_indices(df_miss, conditions, missing_policy="strict")
+                    # Classical baselines: once per missingness level, strict semantics.
+                    cls_base = {
+                        **cell, "missingness": missingness,
+                        "missing_policy": NO_MISSING_POLICY if missingness == 0 else "strict",
+                        "n_missing_values": n_missing, "M_marked": len(strict_marked),
+                        "M_true_marked": len(true_set & strict_marked), "candidate_set_size": len(strict_marked),
+                        "excluded_zero_match": len(strict_marked) == 0,
+                    }
+                    for method in CLASSICAL_METHODS:
+                        stub = {**cls_base, "method": method, "shots": 0, "noise_level": "clean"}
+                        eid = experiment_id(stub)
+                        if eid in completed:
+                            continue
+                        try:
+                            writer.add(_classical_row_v3(cls_base, df_miss, conditions, true_set, method, cfg))
+                            n_rows += 1
+                        except Exception as exc:
+                            n_failed += 1
+                            append_row(failed_path, {**stub, "experiment_id": eid, "error": str(exc), "traceback": traceback.format_exc()})
+                            logging.exception("Failed classical run")
+                    # Predicate orders (they do not change the compiled cost; kept for the ablation).
+                    ordered = {name: order_conditions(df_miss, conditions, name, cfg.alpha_2q, cfg.epsilon, seed=seed) for name in V3_ORDERINGS}
+                    orders = {name: " | ".join(c.label() for c in conds) for name, conds in ordered.items()}
+                    bbht_seed = seed + _stable_seed_offset("|".join(c.label() for c in ordered["care"]))
+                    policies = [NO_MISSING_POLICY] if missingness == 0 else ["strict", "candidate-preserving"]
+                    settings = list(noise_levels.items()) if missingness == 0 else [("clean", clean_noise)]
+                    for policy in policies:
+                        eval_policy = "strict" if policy == NO_MISSING_POLICY else policy
+                        marked = strict_marked if eval_policy == "strict" else marked_indices(df_miss, conditions, missing_policy=eval_policy)
+                        counts = [int(evaluate_condition(df_miss, c, missing_policy=eval_policy).sum()) for c in conditions]
+                        m_raw, m_hat = independence_estimate(N, [t / N for t in counts])
+                        ctx = {
+                            "N": N, "M_marked": len(marked), "M_true_marked": len(true_set & marked), "M_true": len(true_set),
+                            "M_hat": m_hat, "resources": resources, "orders": orders, "bbht_seed": bbht_seed,
+                        }
+                        base = {
+                            **cell, "missingness": missingness, "missing_policy": policy, "n_missing_values": n_missing,
+                            "M_marked": len(marked), "M_true_marked": len(true_set & marked), "candidate_set_size": len(marked),
+                            "M_independence_raw": m_raw, "shots": 1,
+                        }
+                        for noise_label, noise_params in settings:
+                            for method in V3_QUANTUM_METHODS:
+                                stub = {**base, "method": method, "noise_level": noise_label}
+                                eid = experiment_id(stub)
+                                if eid in completed:
+                                    continue
+                                try:
+                                    row = {**base, **run_grover_method_v3(method, ctx, noise_params), "method": method, "noise_level": noise_label}
+                                    row["experiment_id"] = eid
+                                    writer.add(row)
+                                    n_rows += 1
+                                except Exception as exc:
+                                    n_failed += 1
+                                    append_row(failed_path, {**stub, "experiment_id": eid, "error": str(exc), "traceback": traceback.format_exc()})
+                                    logging.exception("Failed v3 quantum run")
+                if n_cells % 20 == 0:
+                    writer.flush()
+                    print(f"[v3] {n_cells} cells, {n_rows} rows, {n_failed} failed, {time.time() - t0:.0f}s", flush=True)
+    writer.flush()
+    print(f"[v3] done: {n_cells} cells, {n_rows} rows, {n_failed} failed, {time.time() - t0:.0f}s", flush=True)
+    return {"cells": n_cells, "rows": n_rows, "failed": n_failed, "seconds": round(time.time() - t0, 1)}
+
+
+def run_v3_pipeline(mode: str, force: bool, out: Path, shard: tuple[int, int] | None, merge: bool) -> dict:
+    started = time.time()
+    cfg = ExperimentConfig(mode=mode, profile="v3")
+    analysis_only = mode in {"analysis-only", "plots-only"} or merge
+    target = shard_dir(out, shard) if shard else out
+    datasets, ds_summary, queries = _common_setup(cfg, target, force, analysis_only)
+    raw_path = target / "raw_results" / "raw_results.csv"
+    merge_info = merge_shards(out, queries) if merge else None
+    if not analysis_only:
+        run_v3_benchmark(cfg, datasets, queries, target, shard, force)
+    if shard is not None:
+        return _write_shard_marker(target, "v3", mode, shard, raw_path, started)
+    from .statistics import run_v3_analysis
+
+    summary = run_v3_analysis(raw_path, queries, ds_summary, target, cfg, make_figures=mode != "analysis-only")
+    if merge_info is not None:
+        summary["merged_shards"] = merge_info["shards"]
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Legacy summaries (first submission)
+# ---------------------------------------------------------------------------
 
 def write_summaries(raw: pd.DataFrame, agg: pd.DataFrame, stats: pd.DataFrame, out: Path) -> None:
     std = raw[raw["method"] == "standard_grover"]
@@ -596,13 +1148,13 @@ def validate_outputs(raw: pd.DataFrame, queries: pd.DataFrame, out: Path) -> Non
     print(msg)
 
 
-def terminal_summary(raw: pd.DataFrame, stats: pd.DataFrame) -> dict:
+def terminal_summary(raw: pd.DataFrame, stats: pd.DataFrame, out: Path = OUTPUT) -> dict:
     best = raw.groupby("method")["success_probability"].mean().sort_values(ascending=False)
     care = raw[raw["method"] == "CARE-QSearch-adaptive"]
     fuse = raw[raw["method"] == "CARE-Fuse"]
     fuse95 = raw[raw["method"] == "CARE-Fuse-95"]
     std = raw[raw["method"] == "standard_grover"]
-    failed = read_csv_or_empty(OUTPUT / "raw_results" / "failed_runs.csv")
+    failed = read_csv_or_empty(out / "raw_results" / "failed_runs.csv")
     return {
         "datasets": sorted(raw["dataset"].unique().tolist()),
         "completed_runs": int(len(raw)),
@@ -617,16 +1169,24 @@ def terminal_summary(raw: pd.DataFrame, stats: pd.DataFrame) -> dict:
         "care_fuse95_vs_standard_raqc_difference": float(fuse95["RAQC"].mean() - std["RAQC"].mean()) if not fuse95.empty else None,
         "main_statistical_result": stats.head(1).to_dict(orient="records")[0] if not stats.empty else "not enough paired observations",
         "main_limitation": "Default full runs use transparent heuristic resource estimates; the separate qiskit-validation mode provides a small-N transpilation sanity check.",
-        "output_directory": str(OUTPUT),
+        "output_directory": str(out),
     }
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description="CARE-QSearch benchmark (v3 profile by default; legacy = first submission).")
     parser.add_argument("--mode", choices=["smoke", "full", "plots-only", "analysis-only", "qiskit-validation"], default="smoke")
+    parser.add_argument("--profile", choices=list(PROFILES), default="v3",
+                        help="v3 (compiled costs, estimated M, verified-search costs; writes output/) or legacy (first submission plus exact-k; writes output_legacy/)")
+    parser.add_argument("--output-dir", default=None, help="output directory (default: output/ for v3, output_legacy/ for legacy; smoke runs use a 'smoke' sub-folder)")
+    parser.add_argument("--shard", default=None, help="run only the queries of shard i of n ('i/n', queries dealt round-robin); results go to <output-dir>/shards/shard_i_of_n")
+    parser.add_argument("--merge", action="store_true", help="concatenate the raw results of all shards under <output-dir>/shards and run the analysis once")
+    parser.add_argument("--compare-with", nargs="+", default=None, help="reference raw_results.csv file(s) or glob(s) to compare row by row (timing columns dropped)")
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
-    summary = run_pipeline(args.mode, force=args.force)
+    shard = parse_shard(args.shard)
+    summary = run_pipeline(args.mode, force=args.force, profile=args.profile, output_dir=args.output_dir,
+                           shard=shard, merge=args.merge, compare_with=args.compare_with)
     print(json.dumps(summary, indent=2, default=str))
 
 

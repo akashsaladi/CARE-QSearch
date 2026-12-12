@@ -74,3 +74,110 @@ def write_tables(raw: pd.DataFrame, agg: pd.DataFrame, queries: pd.DataFrame, da
     for name, df in tables.items():
         df = df.copy()
         df.to_excel(excel_dir / f"{name}.xlsx", index=False)
+
+
+# ---------------------------------------------------------------------------
+# v3 profile tables (built from the v3_numbers dictionary of statistics.build_v3_numbers)
+# ---------------------------------------------------------------------------
+
+def _stat(entry: dict | None, key: str):
+    if not entry:
+        return float("nan")
+    v = entry.get(key)
+    return float("nan") if v is None else v
+
+
+def _ci(entry: dict | None, key: str, i: int):
+    if not entry or not entry.get(key):
+        return float("nan")
+    v = entry[key][i]
+    return float("nan") if v is None else v
+
+
+def _method_table(scope: dict) -> pd.DataFrame:
+    rows = []
+    for method, s in scope.items():
+        succ, ecs, cost = s.get("success_probability"), s.get("ECS"), s.get("total_resource_cost")
+        rows.append({
+            "method": method,
+            "info_regime": s.get("info_regime", ""),
+            "rows": s.get("rows"),
+            "success_mean": _stat(succ, "mean"),
+            "success_sd": _stat(succ, "sd"),
+            "success_ci_low": _ci(succ, "mean_ci95", 0),
+            "success_ci_high": _ci(succ, "mean_ci95", 1),
+            "oracle_cx_mean": _stat(s.get("oracle_cx"), "mean"),
+            "oracle_cx_sd": _stat(s.get("oracle_cx"), "sd"),
+            "oracle_depth_mean": _stat(s.get("oracle_depth"), "mean"),
+            "oracle_depth_sd": _stat(s.get("oracle_depth"), "sd"),
+            "iterations_mean": _stat(s.get("grover_iterations"), "mean"),
+            "total_cost_mean": _stat(cost, "mean"),
+            "total_cost_sd": _stat(cost, "sd"),
+            "total_cx_mean": _stat(s.get("total_cx"), "mean"),
+            "ECS_mean": _stat(ecs, "mean"),
+            "ECS_sd": _stat(ecs, "sd"),
+            "ECS_median": _stat(ecs, "median"),
+            "ECS_median_ci_low": _ci(ecs, "median_ci95", 0),
+            "ECS_median_ci_high": _ci(ecs, "median_ci95", 1),
+            "ECS_nonfinite_rows": (ecs or {}).get("n_nonfinite", 0),
+        })
+    return pd.DataFrame(rows)
+
+
+def _write(df: pd.DataFrame, out: Path, name: str) -> None:
+    csv_dir = out / "tables" / "csv_v3"
+    md_dir = out / "tables" / "markdown_v3"
+    csv_dir.mkdir(parents=True, exist_ok=True)
+    md_dir.mkdir(parents=True, exist_ok=True)
+    df.to_csv(csv_dir / f"{name}.csv", index=False)
+    try:
+        text = df.to_markdown(index=False, floatfmt=".4g")
+    except ImportError:  # tabulate missing
+        text = df.to_string(index=False)
+    (md_dir / f"{name}.md").write_text(text + "\n", encoding="utf-8")
+
+
+def write_tables_v3(numbers: dict, dataset_summary: pd.DataFrame, queries: pd.DataFrame, out: Path) -> None:
+    out = Path(out)
+    _write(dataset_summary, out, "table_v3_datasets")
+    _write(queries, out, "table_v3_queries")
+    _write(_method_table(numbers["clean"]), out, "table_v3_clean_by_method")
+    _write(_method_table(numbers["all_conditions"]), out, "table_v3_all_conditions_by_method")
+    frames = []
+    for level, scope in numbers.get("by_noise_level", {}).items():
+        t = _method_table(scope)
+        t.insert(0, "noise_level", level)
+        frames.append(t)
+    if frames:
+        _write(pd.concat(frames, ignore_index=True), out, "table_v3_by_noise_level")
+    frames = []
+    for key, scope in numbers.get("by_missingness", {}).items():
+        miss, pol = key.split("|", 1)
+        t = _method_table(scope)
+        t.insert(0, "missing_policy", pol)
+        t.insert(0, "missingness", float(miss))
+        frames.append(t)
+    if frames:
+        _write(pd.concat(frames, ignore_index=True), out, "table_v3_by_missingness")
+    rows = []
+    for key in [k for k in numbers if k.startswith("paired_vs_")]:
+        for scope in ["clean", "all_conditions"]:
+            for method, res in numbers[key].get(scope, {}).items():
+                for metric, e in res.items():
+                    if not isinstance(e, dict):
+                        continue
+                    rows.append({
+                        "baseline": key[len("paired_vs_"):], "scope": scope, "method": method, "metric": metric,
+                        "n_pairs": res.get("n_pairs"), "n_finite_pairs": e.get("n_finite_pairs"),
+                        "mean_difference": e.get("mean_difference"),
+                        "mean_difference_ci_low": (e.get("mean_difference_ci95") or [None, None])[0],
+                        "mean_difference_ci_high": (e.get("mean_difference_ci95") or [None, None])[1],
+                        "median_difference": e.get("median_difference"), "median_ratio": e.get("median_ratio"),
+                        "share_lower": e.get("share_lower"), "share_equal": e.get("share_equal"),
+                        "share_higher": e.get("share_higher"),
+                    })
+    _write(pd.DataFrame(rows), out, "table_v3_paired_differences")
+    _write(pd.DataFrame(numbers["row_counts"]["by_method_and_condition"]), out, "table_v3_row_counts")
+    order = numbers.get("ordering_ablation_check", {})
+    if order:
+        _write(pd.DataFrame([{"method": k, **v} for k, v in order.items()]), out, "table_v3_ordering_ablation")

@@ -500,3 +500,96 @@ def generate_figures(raw: pd.DataFrame, agg: pd.DataFrame, queries: pd.DataFrame
             ax.set_axis_off()
             _panel_label(ax, label)
     _save(fig, "figure6_qiskit_validation", out)
+
+
+# ---------------------------------------------------------------------------
+# v3 profile figures (written to <out>/figures/png/v3_*.png)
+# ---------------------------------------------------------------------------
+
+V3_FIG_METHODS = [
+    ("standard_grover", "Standard (k_std, true M)", "#D55E00", "o", "-"),
+    ("standard_grover_exact", "Exact k_opt (true M)", "#E69F00", "D", "-"),
+    ("standard_grover_retry", "Standard + retry (true M)", "#CC79A7", "P", "-"),
+    ("CARE-QSearch-adaptive", "BBHT adaptive (unknown M)", "#000000", "s", "-"),
+    ("CARE-Fuse", "Fuse (estimated M)", "#009E73", "^", "-"),
+    ("CARE-Fuse-95", "Fuse-95 (estimated M)", "#0072B2", "v", "-"),
+    ("CARE-Fuse-oracleM", "Fuse (true M)", "#009E73", "^", "--"),
+    ("CARE-Fuse-95-oracleM", "Fuse-95 (true M)", "#0072B2", "v", "--"),
+]
+
+
+def generate_figures_v3(raw: pd.DataFrame, out: Path = OUTPUT) -> None:
+    _configure_style()
+    png = out / "figures" / "png"
+    png.mkdir(parents=True, exist_ok=True)
+    for old in png.glob("v3_*.png"):
+        old.unlink()
+    q = raw[~raw["is_classical"] & ~raw["excluded_zero_match"]].copy()
+    for c in ["success_probability", "ECS", "total_resource_cost", "N"]:
+        q[c] = pd.to_numeric(q[c], errors="coerce")
+    q.loc[~np.isfinite(q["ECS"]), "ECS"] = np.nan
+    methods = [m for m in V3_FIG_METHODS if m[0] in set(q["method"])]
+    clean = q[(q["noise_level"] == "clean") & (q["missingness"] == 0)]
+
+    # Figure v3_1: clean success and median ECS by method.
+    fig, axes = plt.subplots(1, 2, figsize=(183 / 25.4, 70 / 25.4), constrained_layout=True)
+    x = np.arange(len(methods))
+    succ = [clean.loc[clean["method"] == m[0], "success_probability"].mean() for m in methods]
+    ecs = [clean.loc[clean["method"] == m[0], "ECS"].median() for m in methods]
+    for ax, vals, ylabel in [(axes[0], succ, "Mean success (true match)"), (axes[1], ecs, "Median ECS (weighted gates)")]:
+        ax.bar(x, vals, color=[m[2] for m in methods], width=0.65,
+               hatch=None, edgecolor=["white" if m[4] == "-" else "#333333" for m in methods], linewidth=0.5)
+        ax.set_xticks(x, [m[1] for m in methods], rotation=35, ha="right")
+        ax.set_ylabel(ylabel)
+        _style(ax, ygrid=True)
+    axes[1].set_yscale("log")
+    _panel_label(axes[0], "a")
+    _panel_label(axes[1], "b")
+    _save(fig, "v3_1_clean_success_and_ecs", out)
+
+    # Figure v3_2: median ECS against N (clean).
+    fig, ax = _fig(89, 66)
+    for m, label, color, marker, ls in methods:
+        g = clean[clean["method"] == m].groupby("N")["ECS"].median()
+        ax.plot(g.index, g.values, ls, color=color, marker=marker, label=label)
+    ax.set_xscale("log", base=2)
+    ax.set_yscale("log")
+    ax.set_xlabel("Records searched N")
+    ax.set_ylabel("Median ECS (weighted gates)")
+    ax.legend(ncol=1, loc="upper left")
+    _style(ax, ygrid=True)
+    _save(fig, "v3_2_ecs_vs_N_clean", out)
+
+    # Figure v3_3: success and median ECS against noise level (no missing data).
+    levels = [lv for lv in ["clean", "low", "medium", "high"] if lv in set(q["noise_level"])]
+    noise = q[q["missingness"] == 0]
+    fig, axes = plt.subplots(1, 2, figsize=(183 / 25.4, 66 / 25.4), constrained_layout=True)
+    for m, label, color, marker, ls in methods:
+        g = noise[noise["method"] == m].groupby("noise_level")
+        axes[0].plot(range(len(levels)), g["success_probability"].mean().reindex(levels).values, ls, color=color, marker=marker, label=label)
+        axes[1].plot(range(len(levels)), g["ECS"].median().reindex(levels).values, ls, color=color, marker=marker, label=label)
+    for ax, ylabel in [(axes[0], "Mean success (true match)"), (axes[1], "Median ECS (weighted gates)")]:
+        ax.set_xticks(range(len(levels)), levels)
+        ax.set_xlabel("Noise level")
+        ax.set_ylabel(ylabel)
+        _style(ax, ygrid=True)
+    axes[1].set_yscale("log")
+    axes[0].legend(loc="lower left")
+    _panel_label(axes[0], "a")
+    _panel_label(axes[1], "b")
+    _save(fig, "v3_3_noise_levels", out)
+
+    # Figure v3_4: success against missingness for both policies (clean noise).
+    miss = q[(q["noise_level"] == "clean")]
+    fig, axes = plt.subplots(1, 2, figsize=(183 / 25.4, 66 / 25.4), constrained_layout=True, sharey=True)
+    for ax, pol in zip(axes, ["strict", "candidate-preserving"]):
+        sub = miss[(miss["missing_policy"] == pol) | (miss["missingness"] == 0)]
+        for m, label, color, marker, ls in methods:
+            g = sub[sub["method"] == m].groupby("missingness")["success_probability"].mean()
+            ax.plot(g.index, g.values, ls, color=color, marker=marker, label=label)
+        ax.set_title(pol)
+        ax.set_xlabel("Missing fraction per predicate attribute")
+        _style(ax, ygrid=True)
+    axes[0].set_ylabel("Mean success (true match)")
+    axes[1].legend(loc="lower left")
+    _save(fig, "v3_4_missingness", out)
