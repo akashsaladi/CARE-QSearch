@@ -63,6 +63,8 @@ What is in this repository:
 
 First-submission (legacy) benchmark, 12,480 runs per method, all conditions pooled. The numbers come from the stored 119,040-row run and are not v3 results.
 
+For all columns of Table 5, run `python "IEEE ACCESS PAPER/analysis/iteration_rules_check.py"` from the repository root. The [script](IEEE%20ACCESS%20PAPER/analysis/iteration_rules_check.py) uses only the Python standard library and writes [the per-size counts and mean shortfalls](IEEE%20ACCESS%20PAPER/analysis/iteration_rules_check.csv) for both grids.
+
 **Files behind the IEEE Access manuscript.** The manuscript reports these legacy numbers. The original tables, paired tests, Qiskit workbook and the complete package list of the published run (`reproducibility/requirements_freeze.txt`; Python 3.14.3, Qiskit 2.5.1) are in [`output_legacy/reference/first_submission_output/`](output_legacy/reference/first_submission_output). The analysis scripts added in the revision, with their outputs, are in [`IEEE ACCESS PAPER/analysis/`](IEEE%20ACCESS%20PAPER/analysis) (`care_analysis.py`, `repo_checks.py`, `fuse95_independence_run.py`) and [`analysis/`](analysis) (`exact_k_bootstrap.py`). The stored folder does not contain the 12,480 first-peak rows; their summary is in [`analysis/exact_k_bootstrap.json`](analysis/exact_k_bootstrap.json).
 
 | Method | Success | Oracle depth | CX count | Total cost |
