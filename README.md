@@ -63,6 +63,8 @@ What is in this repository:
 
 First-submission (legacy) benchmark, 12,480 runs per method, all conditions pooled. These numbers were regenerated exactly with the pinned environment (`python run_all.py --mode full --force --profile legacy`). The revised compiled-cost analysis is in the paper and in `analysis/results/`.
 
+**Files behind the IEEE Access manuscript.** The manuscript reports these legacy numbers. The original tables, paired tests, Qiskit workbook and the complete package list of the published run (`reproducibility/requirements_freeze.txt`; Python 3.14.3, Qiskit 2.5.1) are in [`output_legacy/reference/first_submission_output/`](output_legacy/reference/first_submission_output). The analysis scripts added in the revision, with their outputs, are in [`IEEE ACCESS PAPER/analysis/`](IEEE%20ACCESS%20PAPER/analysis) (`care_analysis.py`, `repo_checks.py`, `fuse95_independence_run.py`) and [`analysis/`](analysis) (`exact_k_bootstrap.py`).
+
 | Method | Success | Oracle depth | CX count | Total cost |
 |---|---:|---:|---:|---:|
 | standard Grover | 0.816 | 73.8 | 53.6 | 2464 |
