@@ -1,6 +1,18 @@
 # CARE-QSearch Run Commands
 
-## Reproducing the paper
+## Reproducing the benchmark
+
+`run_all.py` has two profiles. They are different benchmarks:
+
+| | Rows | Results |
+|---|---:|---|
+| Legacy, stored run | 119,040 | `output_legacy/reference/first_submission_output/` |
+| Legacy, current code (`--profile legacy`) | 131,520 | written to `output_legacy/` |
+| v3 (`--profile v3`, the default) | 96,000 | written to `output/` |
+
+The current legacy code adds 12,480 first-peak (exact-k) rows to the original design. The IEEE
+Access manuscript reports the legacy numbers. The v3 benchmark and the separate studies in
+`analysis/` are exploratory and are not reported in it.
 
 Install the pinned requirements (Python 3.11; see the README for a virtual environment):
 
@@ -76,45 +88,47 @@ lands there instead.
 ## Benchmark modes
 
 If Qiskit/Aer segfaults on your Python build, run without Qiskit metrics in the benchmark.
-This is the default. Qiskit metrics are opt-in with `CARE_USE_QISKIT=1`.
+This is the default of the legacy profile, where Qiskit metrics are opt-in with
+`CARE_USE_QISKIT=1`. The v3 profile always uses Qiskit to compile its costs.
 
-Run a quick validation:
+Run a quick validation of the legacy profile (leave out `--profile legacy` to check v3):
 
 ```bash
-MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode smoke --force
+MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode smoke --force --profile legacy
 ```
 
-Run the full controlled experiment and replace old outputs.
+Run the full legacy benchmark (131,520 rows) and replace old outputs in `output_legacy/`.
+The stored run in `output_legacy/reference/` is not touched.
 This includes `CARE-Fuse`, the cost/selectivity-aware fixed-budget method, and
 `CARE-Fuse-95`, the success-constrained variant:
 
 ```bash
-MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode full --force
+MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode full --force --profile legacy
 ```
 
-Opt-in Qiskit small-N circuit metrics only if your Qiskit installation is stable:
+Opt-in Qiskit small-N circuit metrics in the legacy benchmark only if your Qiskit installation is stable:
 
 ```bash
-CARE_USE_QISKIT=1 MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode full --force
+CARE_USE_QISKIT=1 MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode full --force --profile legacy
 ```
 
-Recommended stronger-paper sanity check: run a separate small-N Qiskit validation
-instead of mixing Qiskit into the full run:
+Recommended instead of mixing Qiskit into the full run: a separate small-N Qiskit check,
+which writes to `output_legacy/qiskit_validation/`:
 
 ```bash
 MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode qiskit-validation
 ```
 
-Regenerate analysis/tables/summaries from existing raw results:
+Regenerate legacy tables and summaries from existing raw results (use `--profile v3` for v3):
 
 ```bash
-MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode analysis-only --force
+MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode analysis-only --force --profile legacy
 ```
 
-Regenerate figures from existing raw results:
+Regenerate legacy figures, tables and summaries from existing raw results:
 
 ```bash
-MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode plots-only --force
+MPLCONFIGDIR=/tmp/mplconfig python3 run_all.py --mode plots-only --force --profile legacy
 ```
 
 `--profile v3` (the default) writes to `output/` and `--profile legacy` to `output_legacy/`;
@@ -126,10 +140,17 @@ refreshes derived outputs from the existing raw results.
 On Windows PowerShell, set the Matplotlib folder with `$env:MPLCONFIGDIR="$env:TEMP\mplconfig"`
 and use `python` instead of `python3`.
 
-Primary outputs after the run:
+Primary outputs after a legacy run:
 
-- PNG figures: `output/figures/png/`
-- Excel workbook: `output/tables/excel/all_tables.xlsx`
-- Individual Excel tables: `output/tables/excel/table*.xlsx`
-- Small-N Qiskit validation workbook: `output/qiskit_validation/qiskit_smallN_validation.xlsx`
-- Analysis scripts: `analysis/results/`
+- PNG figures: `output_legacy/figures/png/`
+- Excel workbook: `output_legacy/tables/excel/all_tables.xlsx`
+- Individual Excel tables: `output_legacy/tables/excel/table*.xlsx`
+- Small-N Qiskit validation workbook: `output_legacy/qiskit_validation/qiskit_smallN_validation.xlsx`
+
+Primary outputs after a v3 run:
+
+- Key numbers: `output/manuscript_summary/key_numbers.txt`
+- Tables: `output/tables/csv_v3/` and `output/tables/markdown_v3/`
+- Figures: `output/figures/png/v3_*.png`
+
+The analysis scripts write to `analysis/results/`, except the two noted above.

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Regenerate every result of the CARE-QSearch paper with one command.
+"""Run both CARE-QSearch benchmark profiles and the separate studies with one command.
+
+The legacy profile is the first-submission benchmark plus a first-peak (exact-k) baseline: 131,520
+rows, against 119,040 in the stored run under output_legacy/reference/first_submission_output/.
+The v3 profile (96,000 rows) and the separate studies are exploratory and are not reported in the
+IEEE Access manuscript.
 
     python reproduce.py --all                      # everything, in order (many hours)
     python reproduce.py --quick                    # fast subset of every step
@@ -243,8 +248,8 @@ class Runner:
 # name -> (description, how to run it)
 STEPS: list[tuple[str, str]] = [
     ("data", "check the two UCI data files (download if missing)"),
-    ("legacy", "first-submission benchmark: run_all.py --profile legacy"),
-    ("v3", "v3 benchmark: run_all.py --profile v3 (sharded with --workers > 1)"),
+    ("legacy", "first-submission benchmark plus exact-k baseline: run_all.py --profile legacy"),
+    ("v3", "separate v3 benchmark: run_all.py --profile v3 (sharded with --workers > 1)"),
     ("cell_costs", "compiled resource table: analysis/cell_costs.py"),
     ("compiled_ordering", "predicate-order study: analysis/compiled_ordering_study.py"),
     ("compiled_policy", "iteration policies on compiled costs: analysis/compiled_policy_study.py"),
@@ -288,7 +293,7 @@ def fmt_time(sec: float) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Regenerate every result of the CARE-QSearch paper.",
+    ap = argparse.ArgumentParser(description="Run both CARE-QSearch benchmark profiles and the separate studies.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter,
                                  epilog="steps: " + ", ".join(STEP_NAMES))
     ap.add_argument("--all", action="store_true", help="run every step (the default when --steps is not given)")
