@@ -14,11 +14,11 @@
 [Results](#key-results) •
 [How it works](#how-it-works) •
 [Quick start](#quick-start) •
-[Reproducing the paper](#reproducing-the-paper) •
+[Reproducing the benchmark](#reproducing-the-benchmark) •
 [Project structure](#project-structure) •
 [Team](#team)
 
-<img src="output/figures/png/figure4_resource_tradeoff.png" width="80%" alt="Success probability against total resource cost for each search method">
+<img src="output_legacy/reference/first_submission_output/figures/png/figure4_resource_tradeoff.png" width="80%" alt="Success probability against total resource cost for each search method">
 
 </div>
 
@@ -30,7 +30,7 @@
 - [Key results](#key-results)
 - [How it works](#how-it-works)
 - [Quick start](#quick-start)
-- [Reproducing the paper](#reproducing-the-paper)
+- [Reproducing the benchmark](#reproducing-the-benchmark)
 - [Usage](#usage)
 - [Project structure](#project-structure)
 - [Output files](#output-files)
@@ -50,20 +50,20 @@ What is in this repository:
 
 - **Query generator**: builds conjunctive queries of 1 to 5 predicates over 13 clinical variables of the Cleveland and Statlog UCI heart-disease datasets.
 - **Search methods**: standard Grover, three ordering baselines (random, rarity-only, cost-only) and four CARE variants (oracle-M, adaptive, Fuse, Fuse-95).
-- **Benchmark**: 119,040 simulated runs over 6 database sizes (N = 8 to 256), 5 seeds, 4 noise levels and 5 missing-data levels, with classical baselines and paired statistical tests.
+- **First-submission (legacy) benchmark**: 119,040 simulated runs over 6 database sizes (N = 8 to 256), 5 seeds, 4 noise levels and 5 missing-data levels, with classical baselines and paired statistical tests. The current code adds a first-peak (exact-k) baseline and generates 131,520 rows.
+- **v3 benchmark**: a separate 96,000-row benchmark with compiled costs and a different noise model. It is the default profile of `run_all.py`.
 - **Qiskit check**: a separate small-N run that transpiles circuits and compares their depth and CX count with the heuristic estimates.
+- **Separate studies**: compiled oracle circuits (Qiskit) for every benchmark cell, iteration policies planned with an estimated or unknown number of matches, noise that grows with the iteration count, staged (nested) amplitude amplification and cluster-bootstrap statistics by query ([`analysis/`](analysis)). These studies and the v3 benchmark are exploratory and are not reported in the IEEE Access manuscript. Some of their outputs are incomplete or not committed.
 
-- **Revised analysis**: compiled oracle circuits (Qiskit) for every benchmark cell, iteration policies planned with an estimated or unknown number of matches, noise that grows with the iteration count, staged (nested) amplitude amplification and cluster-bootstrap statistics by query ([`analysis/`](analysis)). The paper reports these results; [`reproduce.py`](reproduce.py) regenerates them.
-
-> **Bottom line of the first benchmark:** the useful result is the iteration policy. CARE-Fuse-95 keeps success within 95% of standard Grover in 98.6% of paired runs and cuts mean total cost by about 12%. The lower oracle depth and CX count of the CARE methods come from fixed order factors in [`src/grover.py`](src/grover.py) (0.84 for CARE, 1.00 for standard Grover), so they are assumptions of the cost model, not measurements. With the plain compute-uncompute oracle, gate count does not depend on predicate order at all. Everything here is simulation, and no hardware speedup is claimed.
+> **Bottom line of the legacy benchmark:** CARE-Fuse-95 keeps success within 95% of standard Grover in 98.6% of paired runs and cuts modelled mean total cost by about 12%, most of which comes from the assumed order factor. The lower oracle depth and CX count of the CARE methods come from fixed order factors in [`src/grover.py`](src/grover.py) (0.84 for CARE, 1.00 for standard Grover), so they are assumptions of the cost model, not measurements. In the serial compute-uncompute cost model, gate count does not depend on predicate order at all. Everything here is simulation, and no hardware speedup is claimed.
 
 ---
 
 ## Key results
 
-First-submission (legacy) benchmark, 12,480 runs per method, all conditions pooled. These numbers were regenerated exactly with the pinned environment (`python run_all.py --mode full --force --profile legacy`). The revised compiled-cost analysis is in the paper and in `analysis/results/`.
+First-submission (legacy) benchmark, 12,480 runs per method, all conditions pooled. The numbers come from the stored 119,040-row run and are not v3 results.
 
-**Files behind the IEEE Access manuscript.** The manuscript reports these legacy numbers. The original tables, paired tests, Qiskit workbook and the complete package list of the published run (`reproducibility/requirements_freeze.txt`; Python 3.14.3, Qiskit 2.5.1) are in [`output_legacy/reference/first_submission_output/`](output_legacy/reference/first_submission_output). The analysis scripts added in the revision, with their outputs, are in [`IEEE ACCESS PAPER/analysis/`](IEEE%20ACCESS%20PAPER/analysis) (`care_analysis.py`, `repo_checks.py`, `fuse95_independence_run.py`) and [`analysis/`](analysis) (`exact_k_bootstrap.py`).
+**Files behind the IEEE Access manuscript.** The manuscript reports these legacy numbers. The original tables, paired tests, Qiskit workbook and the complete package list of the published run (`reproducibility/requirements_freeze.txt`; Python 3.14.3, Qiskit 2.5.1) are in [`output_legacy/reference/first_submission_output/`](output_legacy/reference/first_submission_output). The analysis scripts added in the revision, with their outputs, are in [`IEEE ACCESS PAPER/analysis/`](IEEE%20ACCESS%20PAPER/analysis) (`care_analysis.py`, `repo_checks.py`, `fuse95_independence_run.py`) and [`analysis/`](analysis) (`exact_k_bootstrap.py`). The stored folder does not contain the 12,480 first-peak rows; their summary is in [`analysis/exact_k_bootstrap.json`](analysis/exact_k_bootstrap.json).
 
 | Method | Success | Oracle depth | CX count | Total cost |
 |---|---:|---:|---:|---:|
@@ -81,18 +81,20 @@ How to read it:
 - Depth and CX differences between methods equal the assumed order factors; see the note above.
 - CARE-QSearch-adaptive gains 0.038 in success, but at about four times the cost of standard Grover, because it runs up to eight rounds when the number of matches is unknown.
 - CARE-Fuse-95 against standard Grover, paired: success retained in 98.6% of pairs, lower total cost in 95.4% of pairs, mean cost change −288.
-- Qiskit check (96 small-N cases): the heuristic underestimates transpiled depth by a median 45% and CX by 35%.
+- Qiskit check (96 small-N cases): the median relative error of the heuristic is −45% for depth and −35% for CX.
 
-Source: [`output/manuscript_summary/key_numbers.txt`](output/manuscript_summary/key_numbers.txt) and [`output/statistical_tests/paired_tests.csv`](output/statistical_tests/paired_tests.csv).
+Source: [`key_numbers.txt`](output_legacy/reference/first_submission_output/manuscript_summary/key_numbers.txt) and [`paired_tests.csv`](output_legacy/reference/first_submission_output/statistical_tests/paired_tests.csv) in `output_legacy/reference/first_submission_output/`.
 
 <p align="center">
-  <img src="output/figures/png/figure2_main_clean_performance.png" width="85%" alt="Success, total cost, RAQC and resource utility per method under clean conditions"><br>
+  <img src="output_legacy/reference/first_submission_output/figures/png/figure2_main_clean_performance.png" width="85%" alt="Success, total cost, RAQC and resource utility per method under clean conditions"><br>
   <em>Main metrics per method under clean (noise-free, no missing data) conditions.</em>
 </p>
 
 ---
 
 ## How it works
+
+These steps describe the legacy benchmark. The v3 profile uses compiled costs, its own noise model and no order factors.
 
 ```mermaid
 flowchart LR
@@ -119,7 +121,7 @@ flowchart LR
 
 ### Prerequisites
 
-- Python 3.11 (the pinned results were produced with Python 3.11.8; the versions in `requirements.txt` are exact)
+- Python 3.11 or later (the stored legacy run used Python 3.14.3, the v3 run Python 3.11.8; the versions in `requirements.txt` are exact)
 - About 2 GB of free memory; the circuit compilations and noisy simulations need Qiskit and Qiskit Aer
 
 ### 1. Clone the repository
@@ -143,7 +145,7 @@ macOS / Linux:
 python3 -m pip install -r requirements.txt
 ```
 
-`requirements.txt` pins every third-party package the code imports, at the versions used for the paper. A fresh virtual environment avoids clashes with other projects (see [Reproducing the paper](#reproducing-the-paper)).
+`requirements.txt` pins every third-party package the code imports, at the versions used for the stored legacy run. A fresh virtual environment avoids clashes with other projects (create one with `python -m venv .venv`).
 
 ### 3. Check the datasets
 
@@ -158,16 +160,34 @@ python scripts/fetch_data.py
 Start with the smoke test, a reduced grid (2 seeds, N = 8 and 16, two noise levels):
 
 ```bash
-python run_all.py --mode smoke --force
+python run_all.py --mode smoke --force --profile legacy
 ```
 
-Then the full benchmark:
+It writes to `output_legacy/smoke/`. Without `--profile legacy`, the smoke test runs v3 and writes to `output/smoke/`.
+
+---
+
+## Reproducing the benchmark
+
+`run_all.py` has two profiles. They are different benchmarks, so do not compare their numbers directly.
+
+| | Rows | Command | Where the results are |
+|---|---:|---|---|
+| Legacy, stored run | 119,040 | none; these are the committed results | `output_legacy/reference/first_submission_output/` |
+| Legacy, current code | 131,520 | `python run_all.py --mode full --force --profile legacy` | written to `output_legacy/` |
+| v3 (default profile) | 96,000 | `python run_all.py --mode full --force --profile v3` | written to `output/` |
+
+The 131,520 rows are the 119,040 rows of the original design plus 12,480 rows for the first-peak baseline. To summarise that baseline after a full legacy run:
 
 ```bash
-python run_all.py --mode full --force
+python analysis/exact_k_bootstrap.py output_legacy/raw_results/raw_results.csv
 ```
 
-Outputs go to `output/`. **Note:** with `--force`, the `smoke` and `full` modes delete the whole `output/` folder first, including the result files committed here. Commit or copy them before rerunning if you want to compare.
+This overwrites `analysis/exact_k_bootstrap.json`. A full run takes a long time.
+
+**Note:** with `--force`, a `full` run first deletes the generated result folders inside its output directory. For v3 that includes committed files in `output/`. A legacy run does not touch `output_legacy/reference/`.
+
+`python reproduce.py --all` runs both profiles and all the separate studies, and takes many hours. `python reproduce.py --list` shows the steps.
 
 ---
 
@@ -177,13 +197,14 @@ All modes run through `run_all.py --mode <mode>` (use `python3` on macOS / Linux
 
 | Command | What it does |
 |---|---|
-| `python run_all.py --mode smoke --force` | Small grid to check the setup works |
-| `python run_all.py --mode full --force` | Full 119,040-run benchmark, tables and figures |
-| `python run_all.py --mode analysis-only --force` | Rebuilds tables and summaries from existing raw results |
-| `python run_all.py --mode plots-only --force` | Rebuilds figures from existing raw results |
-| `python run_all.py --mode qiskit-validation` | Small-N Qiskit transpilation check |
+| `python run_all.py --mode smoke --force --profile legacy` | Small legacy grid to check the setup works |
+| `python run_all.py --mode full --force --profile legacy` | Full legacy benchmark, 131,520 rows, with tables and figures |
+| `python run_all.py --mode full --force --profile v3` | Full v3 benchmark, 96,000 rows |
+| `python run_all.py --mode analysis-only --force --profile legacy` | Rebuilds legacy tables and summaries from existing raw results |
+| `python run_all.py --mode plots-only --force --profile legacy` | Rebuilds legacy figures, tables and summaries from existing raw results |
+| `python run_all.py --mode qiskit-validation` | Small-N Qiskit transpilation check; writes to `output_legacy/qiskit_validation/` |
 
-`analysis-only` and `plots-only` need `output/raw_results/`, which is produced by a `full` run and is not committed.
+If `--profile` is left out, `run_all.py` uses v3. `analysis-only` and `plots-only` need the `raw_results/` folder of the same profile, which a `full` run produces and which is not committed.
 
 **Changing settings:** the grid lives at the top of [`src/config.py`](src/config.py):
 
@@ -193,7 +214,7 @@ N_FULL = [8, 16, 32, 64, 128, 256]
 MISSINGNESS_FULL = [0.0, 0.05, 0.10, 0.20, 0.30]
 ```
 
-Noise levels (`NOISE_LEVELS_FULL`) and the cost weight `alpha_2q` are in the same file. To use Qiskit resource counts inside a normal run, set `CARE_USE_QISKIT=1` (only practical for small N).
+The legacy noise levels (`NOISE_LEVELS_FULL`), the v3 noise levels (`NOISE_LEVELS_V3`) and the cost weight `alpha_2q` are in the same file. To use Qiskit resource counts inside a legacy run, set `CARE_USE_QISKIT=1` (only practical for small N).
 
 ---
 
@@ -205,7 +226,7 @@ CARE-QSearch/
 ├── RUN_COMMANDS.md         ← run commands with extra notes
 ├── CITATION.cff            ← how to cite this repository
 ├── requirements.txt        ← pinned dependencies
-├── reproduce.py            ← one command for every result in the paper
+├── reproduce.py            ← runs both benchmark profiles and the separate studies
 ├── run_all.py              ← benchmark entry point
 ├── scripts/
 │   ├── fetch_data.py       ← checks (or downloads) the two UCI files
@@ -245,9 +266,9 @@ CARE-QSearch/
 │   ├── dataset_overlap_check.py    ← Cleveland / Statlog record overlap
 │   ├── exact_k_bootstrap.py        ← exact-k baseline
 │   ├── fuse95_independence_run.py  ← Fuse-95 planned with the independence estimate
-│   └── results/                    ← outputs of the scripts above
-├── output/                 ← benchmark results
-├── output_legacy/          ← first-submission benchmark results
+│   └── results/                    ← committed study outputs (not complete for every script)
+├── output/                 ← v3 results, plus copies of first-submission files
+├── output_legacy/          ← legacy results; the stored 119,040-row run is in reference/
 └── IEEE ACCESS PAPER/      ← LaTeX source of the paper (build with pdflatex access_revised.tex)
 ```
 
@@ -255,21 +276,35 @@ CARE-QSearch/
 
 ## Output files
 
+The stored legacy run is in `output_legacy/reference/first_submission_output/`:
+
 | File | What it contains |
 |---|---|
-| `output/manuscript_summary/key_numbers.txt` | Headline numbers from the run |
-| `output/manuscript_summary/best_results.csv` | Best method per metric |
-| `output/manuscript_summary/claim_support_matrix.csv` | Each claim with its supporting metric and test |
-| `output/tables/excel/all_tables.xlsx` | All result tables in one workbook |
-| `output/tables/excel/table*.xlsx` | Individual tables (scaling, ordering ablation, noise, missing data, …) |
-| `output/statistical_tests/paired_tests.csv` | Paired Wilcoxon tests with Holm correction |
-| `output/qiskit_validation/qiskit_smallN_validation.xlsx` | Heuristic vs transpiled depth and CX, 96 cases |
-| `output/queries/generated_queries.csv` | Every query used in the benchmark |
-| `output/reproducibility/seeds.json`, `subsets.csv` | Seeds and sampled record subsets |
-| `output/reproducibility/requirements_freeze.txt` | Exact package versions of the published run |
-| `output/figures/png/` | Figures 1 to 4 and 6 |
-| `output/circuits/` | Example oracle and Grover circuits (PNG and text) |
-| `output/raw_results/` | Per-run results (created by a full run, not committed) |
+| `manuscript_summary/key_numbers.txt` | Headline numbers from the run |
+| `manuscript_summary/best_results.csv` | Best method per metric |
+| `manuscript_summary/claim_support_matrix.csv` | Each claim with its supporting metric and test |
+| `tables/excel/all_tables.xlsx` | All result tables in one workbook |
+| `tables/excel/table*.xlsx` | Individual tables (scaling, ordering ablation, noise, missing data, …) |
+| `statistical_tests/paired_tests.csv` | Paired Wilcoxon tests with Holm correction |
+| `qiskit_validation/qiskit_smallN_validation.xlsx` | Heuristic vs transpiled depth and CX, 96 cases |
+| `queries/generated_queries.csv` | Every query used in the benchmark |
+| `reproducibility/seeds.json`, `subsets.csv` | Seeds and sampled record subsets |
+| `reproducibility/requirements_freeze.txt` | Exact package versions of the published run |
+| `figures/png/` | Figures 1 to 4 and 6 |
+| `circuits/` | Example oracle and Grover circuits (PNG and text) |
+
+A new legacy run writes the same layout to `output_legacy/`, plus `raw_results/`, which is not committed.
+
+The v3 results in `output/` are:
+
+| File | What it contains |
+|---|---|
+| `output/manuscript_summary/key_numbers.txt`, `v3_numbers.json` | v3 headline numbers |
+| `output/tables/csv_v3/`, `output/tables/markdown_v3/` | v3 tables |
+| `output/figures/png/v3_*.png` | v3 figures |
+| `output/configs/config.json` | v3 settings |
+
+The Excel tables, `paired_tests.csv`, `results_summary.md`, the Qiskit workbook and Figures 1 to 4 and 6 in `output/` are copies from the first submission, not v3 results.
 
 ---
 
@@ -278,8 +313,8 @@ CARE-QSearch/
 | Document | Who it is for |
 |---|---|
 | [`RUN_COMMANDS.md`](RUN_COMMANDS.md) | Anyone rerunning the experiments |
-| [`output/manuscript_summary/results_summary.md`](output/manuscript_summary/results_summary.md) | Summary of the published run |
-| [`output/qiskit_validation/qiskit_validation_summary.md`](output/qiskit_validation/qiskit_validation_summary.md) | Details of the Qiskit check |
+| [`results_summary.md`](output_legacy/reference/first_submission_output/manuscript_summary/results_summary.md) | Summary of the stored legacy run |
+| [`qiskit_validation_summary.md`](output_legacy/reference/first_submission_output/qiskit_validation/qiskit_validation_summary.md) | Details of the Qiskit check |
 
 ---
 
@@ -290,10 +325,10 @@ CARE-QSearch/
 | `FileNotFoundError` for `processed.cleveland.data` or `heart.dat` | Run `python scripts/fetch_data.py`; it checks the SHA-256 of both files and downloads them from UCI if they are missing. |
 | `fetch_data.py` reports a checksum mismatch on Windows | Git may have changed the line endings; the script already accepts CRLF copies. Any other mismatch means the file was edited: delete it and rerun the script. |
 | `ImportError: Missing optional dependency 'tabulate'` | Install the pinned requirements again; `tabulate` is needed for the Markdown summary tables. |
-| Qiskit or Qiskit Aer crashes (segfault) | Leave `CARE_USE_QISKIT` unset; the main run does not use Qiskit. |
+| Qiskit or Qiskit Aer crashes (segfault) | Leave `CARE_USE_QISKIT` unset; the legacy run does not need it. The v3 profile always uses Qiskit to compile costs. |
 | Matplotlib cannot write its config or cache folder | Set `MPLCONFIGDIR` to a writable folder, e.g. `$env:MPLCONFIGDIR="$env:TEMP\mplconfig"` (PowerShell) or `export MPLCONFIGDIR=/tmp/mplconfig`. |
-| `analysis-only` or `plots-only` finds no results | Run `--mode full` first; raw results are not committed. |
-| Committed outputs disappeared | `--force` with `smoke` or `full` clears `output/`. Restore with `git checkout -- output`. |
+| `analysis-only` or `plots-only` finds no results | Run `--mode full` with the same `--profile` first; raw results are not committed. |
+| Committed outputs disappeared | A `full` v3 run with `--force` clears the generated folders in `output/`. Restore them with `git checkout -- output`, which also discards the new versions of those files. |
 
 ---
 
